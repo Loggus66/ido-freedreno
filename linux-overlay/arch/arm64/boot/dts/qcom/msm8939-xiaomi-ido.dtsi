@@ -109,7 +109,7 @@
 		function = "gpio";
 		drive-strength = <2>;
 		bias-pull-down;
-		output-low;
+		/* The bias driver releases ENN before ENP on takeover. */
 	};
 
 	reset_default: reset-default-state {
@@ -124,7 +124,8 @@
 	status = "okay";
 
 	regulator@3e {
-		compatible = "ti,tps65132";
+		compatible = "xiaomi,ido-tps65132", "ti,tps65132";
+		vccio-supply = <&pm8916_l6>;
 		reg = <0x3e>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&bias_default>;
@@ -187,4 +188,51 @@
 
 &mdss_dsi0_out {
 	remote-endpoint = <&panel_in>;
+};
+
+/*
+ * 6.1 a4xx does not implement gpu_busy, so msm_devfreq_init() returns
+ * before registering cooling. Keep only the lowest active KGSL step
+ * and the idle rate until voltage votes and cooling are validated.
+ */
+&opp_table {
+	opp-550000000 {
+		status = "disabled";
+	};
+
+	opp-465000000 {
+		status = "disabled";
+	};
+
+	opp-400000000 {
+		status = "disabled";
+	};
+};
+
+/*
+ * Engineering cutoff at the downstream core-control threshold.
+ * No CPU hotplug or DVFS mitigation is assumed in this configuration.
+ */
+&cpu0_crit {
+	temperature = <80000>;
+};
+
+&cpu1_crit {
+	temperature = <80000>;
+};
+
+&cpu2_crit {
+	temperature = <80000>;
+};
+
+&cpu3_crit {
+	temperature = <80000>;
+};
+
+&cpu4567_crit {
+	temperature = <80000>;
+};
+
+&gpu_crit {
+	temperature = <80000>;
 };

@@ -1,0 +1,111 @@
+Subject: [PATCH] dt-bindings: qcom: describe the 8939 NoC, SAW and PM8916 providers
+
+Apply the existing conditional SNOC child schema before rejecting
+unknown keys. Validate RPM regulator children and the PM8916 PWM
+without a reg property. Fix the MPP boolean and allow a lone VBUS
+interrupt as supported by extcon-qcom-spmi-misc. Document the
+MSM8939 SAW compatible from upstream v6.12 without enabling CPU idle.
+
+---
+--- a/Documentation/devicetree/bindings/interconnect/qcom,rpm.yaml
++++ b/Documentation/devicetree/bindings/interconnect/qcom,rpm.yaml
+@@ -69,7 +69,7 @@
+   - clock-names
+   - clocks
+ 
+-additionalProperties: false
++unevaluatedProperties: false
+ 
+ allOf:
+   - if:
+--- a/Documentation/devicetree/bindings/soc/qcom/qcom,smd-rpm.yaml
++++ b/Documentation/devicetree/bindings/soc/qcom/qcom,smd-rpm.yaml
+@@ -51,6 +51,12 @@
+   clock-controller:
+     $ref: /schemas/clock/qcom,rpmcc.yaml#
+     unevaluatedProperties: false
++
++  pm8916-regulators:
++    $ref: /schemas/regulator/qcom,smd-rpm-regulator.yaml#
++    properties:
++      compatible:
++        const: qcom,rpm-pm8916-regulators
+ 
+   power-controller:
+     $ref: /schemas/power/qcom,rpmpd.yaml#
+--- a/Documentation/devicetree/bindings/soc/qcom/qcom,spm.yaml
++++ b/Documentation/devicetree/bindings/soc/qcom/qcom,spm.yaml
+@@ -4,7 +4,7 @@
+ $id: "http://devicetree.org/schemas/soc/qcom/qcom,spm.yaml#"
+ $schema: "http://devicetree.org/meta-schemas/core.yaml#"
+ 
+-title: Qualcomm Subsystem Power Manager binding
++title: Qualcomm Subsystem Power Manager
+ 
+ maintainers:
+   - Andy Gross <agross@kernel.org>
+@@ -24,6 +24,7 @@
+           - qcom,msm8998-silver-saw2-v4.1-l2
+           - qcom,msm8909-saw2-v3.0-cpu
+           - qcom,msm8916-saw2-v3.0-cpu
++          - qcom,msm8939-saw2-v3.0-cpu
+           - qcom,msm8226-saw2-v2.1-cpu
+           - qcom,msm8974-saw2-v2.1-cpu
+           - qcom,apq8084-saw2-v2.1-cpu
+--- a/Documentation/devicetree/bindings/pinctrl/qcom,pmic-mpp.yaml
++++ b/Documentation/devicetree/bindings/pinctrl/qcom,pmic-mpp.yaml
+@@ -73,7 +73,7 @@
+     oneOf:
+       - $ref: "#/$defs/qcom-pmic-mpp-state"
+       - patternProperties:
+-          "mpp":
++          "^mpp":
+             $ref: "#/$defs/qcom-pmic-mpp-state"
+         additionalProperties: false
+ 
+@@ -143,8 +143,8 @@
+         enum: [0, 1, 2, 3, 4, 5, 6, 7]
+ 
+       qcom,paired:
+-        - description:
+-            Indicates that the pin should be operating in paired mode.
++        type: boolean
++        description: Indicates that the pin should be operating in paired mode.
+ 
+     required:
+       - pins
+--- a/Documentation/devicetree/bindings/extcon/qcom,pm8941-misc.yaml
++++ b/Documentation/devicetree/bindings/extcon/qcom,pm8941-misc.yaml
+@@ -26,10 +26,12 @@
+     maxItems: 2
+ 
+   interrupt-names:
+-    minItems: 1
+-    items:
+-      - const: usb_id
+-      - const: usb_vbus
++    oneOf:
++      - items:
++          - enum: [ usb_id, usb_vbus ]
++      - items:
++          - const: usb_id
++          - const: usb_vbus
+ 
+ required:
+   - compatible
+--- a/Documentation/devicetree/bindings/mfd/qcom,spmi-pmic.yaml
++++ b/Documentation/devicetree/bindings/mfd/qcom,spmi-pmic.yaml
+@@ -90,6 +90,13 @@
+   '#size-cells':
+     const: 0
+ 
++  pwm:
++    type: object
++    $ref: /schemas/leds/leds-qcom-lpg.yaml#
++    properties:
++      compatible:
++        const: qcom,pm8916-pwm
++
+   labibb:
+     type: object
+     $ref: /schemas/regulator/qcom-labibb-regulator.yaml#

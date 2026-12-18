@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/iommu/qcom,msm8916-iommu.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Qualcomm MSM8916 and MSM8939 IOMMU context banks
+
+maintainers:
+  - Linux IOMMU mailing list <iommu@lists.linux.dev>
+
+description: |
+  The client selects a context bank by its page index in the child
+  address space. The local register region is optional. See the 6.1
+  qcom,iommu.txt description and qcom_iommu.c.
+
+properties:
+  compatible:
+    items:
+      - const: qcom,msm8916-iommu
+      - const: qcom,msm-iommu-v1
+  reg:
+    maxItems: 1
+  ranges:
+    maxItems: 1
+  clocks:
+    minItems: 2
+    maxItems: 3
+  clock-names:
+    minItems: 2
+    items:
+      - const: iface
+      - const: bus
+      - const: tbu
+  "#address-cells":
+    const: 1
+  "#size-cells":
+    const: 1
+  "#iommu-cells":
+    const: 1
+  qcom,iommu-secure-id:
+    description: Secure monitor identifier of the IOMMU
+    $ref: /schemas/types.yaml#/definitions/uint32
+
+patternProperties:
+  "^iommu-ctx@[0-9a-f]+$":
+    type: object
+    properties:
+      compatible:
+        enum:
+          - qcom,msm-iommu-v1-ns
+          - qcom,msm-iommu-v1-sec
+      reg:
+        maxItems: 1
+      interrupts:
+        maxItems: 1
+    required:
+      - compatible
+      - reg
+      - interrupts
+    additionalProperties: false
+
+required:
+  - compatible
+  - ranges
+  - clocks
+  - clock-names
+  - "#address-cells"
+  - "#size-cells"
+  - "#iommu-cells"
+  - qcom,iommu-secure-id
+
+additionalProperties: false
+...

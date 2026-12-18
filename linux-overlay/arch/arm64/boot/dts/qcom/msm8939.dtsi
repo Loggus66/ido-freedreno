@@ -166,56 +166,56 @@
 				local-timer-stop;
 			};
 		};
-	};
 
-	/*
-	 * MSM8939 has a big.LITTLE heterogeneous computing architecture,
-	 * consisting of two clusters of four ARM Cortex-A53s each. The
-	 * LITTLE cluster runs at 1.0-1.2GHz, and the big cluster runs
-	 * at 1.5-1.7GHz.
-	 *
-	 * The enable method used here is spin-table which presupposes use
-	 * of a 2nd stage boot shim such as lk2nd to have installed a
-	 * spin-table, the downstream non-psci/non-spin-table method that
-	 * default msm8916/msm8936/msm8939 will not be supported upstream.
-	 */
-	cpu-map {
-		/* LITTLE (efficiency) cluster */
-		cluster0 {
-			core0 {
-				cpu = <&CPU4>;
+		/*
+		 * MSM8939 has a big.LITTLE heterogeneous computing architecture,
+		 * consisting of two clusters of four ARM Cortex-A53s each. The
+		 * LITTLE cluster runs at 1.0-1.2GHz, and the big cluster runs
+		 * at 1.5-1.7GHz.
+		 *
+		 * The enable method used here is spin-table which presupposes use
+		 * of a 2nd stage boot shim such as lk2nd to have installed a
+		 * spin-table, the downstream non-psci/non-spin-table method that
+		 * default msm8916/msm8936/msm8939 will not be supported upstream.
+		 */
+		cpu-map {
+			/* LITTLE (efficiency) cluster */
+			cluster0 {
+				core0 {
+					cpu = <&CPU4>;
+				};
+
+				core1 {
+					cpu = <&CPU5>;
+				};
+
+				core2 {
+					cpu = <&CPU6>;
+				};
+
+				core3 {
+					cpu = <&CPU7>;
+				};
 			};
 
-			core1 {
-				cpu = <&CPU5>;
-			};
+			/* big (performance) cluster */
+			/* Boot CPU is cluster 1 core 0 */
+			cluster1 {
+				core0 {
+					cpu = <&CPU0>;
+				};
 
-			core2 {
-				cpu = <&CPU6>;
-			};
+				core1 {
+					cpu = <&CPU1>;
+				};
 
-			core3 {
-				cpu = <&CPU7>;
-			};
-		};
+				core2 {
+					cpu = <&CPU2>;
+				};
 
-		/* big (performance) cluster */
-		/* Boot CPU is cluster 1 core 0 */
-		cluster1 {
-			core0 {
-				cpu = <&CPU0>;
-			};
-
-			core1 {
-				cpu = <&CPU1>;
-			};
-
-			core2 {
-				cpu = <&CPU2>;
-			};
-
-			core3 {
-				cpu = <&CPU3>;
+				core3 {
+					cpu = <&CPU3>;
+				};
 			};
 		};
 	};
@@ -1163,7 +1163,7 @@
 			};
 
 			mdss_dsi0: dsi@1a98000 {
-				compatible = "qcom,mdss-dsi-ctrl";
+				compatible = "qcom,msm8916-dsi-ctrl", "qcom,mdss-dsi-ctrl";
 				reg = <0x01a98000 0x25c>;
 				reg-names = "dsi_ctrl";
 
@@ -1232,7 +1232,7 @@
 			};
 
 			mdss_dsi1: dsi@1aa0000 {
-				compatible = "qcom,mdss-dsi-ctrl";
+				compatible = "qcom,msm8916-dsi-ctrl", "qcom,mdss-dsi-ctrl";
 				reg = <0x01aa0000 0x25c>;
 				reg-names = "dsi_ctrl";
 

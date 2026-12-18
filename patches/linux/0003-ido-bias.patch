@@ -1,0 +1,183 @@
+Subject: [PATCH] regulator: tps65132: sequence the Redmi 3 bias outputs
+
+Handle fixed phone-mode rails that require an enable before DAC writes.
+Keep the generic regulator path unchanged on other boards.
+
+---
+--- a/drivers/regulator/tps65132-regulator.c
++++ b/drivers/regulator/tps65132-regulator.c
+@@ -22,7 +22,9 @@
+ #include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
+ #include <linux/regulator/driver.h>
+ #include <linux/regulator/machine.h>
+ 
+@@ -201,6 +203,105 @@
+ 	TPS65132_REGULATOR_DESC(VNEG, outn),
+ };
+ 
++/*
++ * The ido wiring only permits DAC access with bias enabled. The two
++ * fixed-voltage outputs use the phone current setting, both discharge
++ * bits and external enable lines with pull-downs in the idle state.
++ */
++static int tps65132_ido_off(struct tps65132_reg_pdata *rail)
++{
++	int ret;
++
++	ret = gpiod_direction_input(rail->en_gpiod);
++	if (ret)
++		return ret;
++
++	rail->ena_gpio_state = 0;
++	return 0;
++}
++
++static int tps65132_ido_disable(struct regulator_dev *rdev)
++{
++	struct tps65132_regulator *tps = rdev_get_drvdata(rdev);
++
++	return tps65132_ido_off(&tps->reg_pdata[rdev_get_id(rdev)]);
++}
++
++static int tps65132_ido_enable(struct regulator_dev *rdev)
++{
++	struct tps65132_regulator *tps = rdev_get_drvdata(rdev);
++	struct regmap *map = rdev_get_regmap(rdev);
++	int id = rdev_get_id(rdev);
++	struct tps65132_reg_pdata *rail = &tps->reg_pdata[id];
++	int ret;
++
++	ret = gpiod_direction_output(rail->en_gpiod, 1);
++	if (ret)
++		return ret;
++
++	/* APPS bit 6 clear selects 40 mA on OUTN. OUTP is fixed at 200 mA. */
++	if (id == TPS65132_REGULATOR_ID_VPOS) {
++		ret = regmap_write(map, TPS65132_REG_APPS_DISP_DISN,
++				   TPS65132_REG_APPS_DIS_VPOS | TPS65132_REG_APPS_DIS_VNEG);
++		if (ret)
++			goto err_off;
++	}
++
++	ret = regmap_write(map, rdev->desc->vsel_reg,
++			   (rdev->desc->fixed_uV - TPS65132_VOUT_VMIN) / TPS65132_VOUT_STEP);
++	if (ret)
++		goto err_off;
++
++	rail->ena_gpio_state = 1;
++	return 0;
++
++err_off:
++	if (tps65132_ido_off(rail))
++		dev_err(tps->dev, "failed to release bias enable %d\n", id);
++	if (id == TPS65132_REGULATOR_ID_VNEG)
++		usleep_range(3000, 3500);
++	return ret;
++}
++
++static const struct regulator_ops tps65132_ido_ops = {
++	.enable = tps65132_ido_enable,
++	.disable = tps65132_ido_disable,
++	.is_enabled = tps65132_regulator_is_enabled,
++};
++
++static int tps65132_ido_init(struct tps65132_regulator *tps)
++{
++	struct device *dev = tps->dev;
++	struct tps65132_reg_pdata *rail;
++	struct fwnode_handle *child;
++	int id, ret;
++
++	ret = devm_regulator_get_enable(dev, "vccio");
++	if (ret)
++		return dev_err_probe(dev, ret, "bias I2C supply\n");
++
++	/* Acquire both enables before changing either electrical level. */
++	for (id = 0; id < TPS65132_MAX_REGULATORS; id++) {
++		child = device_get_named_child_node(dev, tps_regs_desc[id].of_match);
++		if (!child)
++			return -EINVAL;
++		rail = &tps->reg_pdata[id];
++		rail->en_gpiod = devm_fwnode_gpiod_get(dev, child, "enable",
++						       GPIOD_ASIS, tps_regs_desc[id].name);
++		fwnode_handle_put(child);
++		if (IS_ERR(rail->en_gpiod))
++			return dev_err_probe(dev, PTR_ERR(rail->en_gpiod),
++					     "bias enable %d\n", id);
++	}
++
++	/* End any firmware handoff in the same order as panel shutdown. */
++	ret = tps65132_ido_off(&tps->reg_pdata[TPS65132_REGULATOR_ID_VNEG]);
++	if (ret)
++		return ret;
++	usleep_range(3000, 3500);
++	return tps65132_ido_off(&tps->reg_pdata[TPS65132_REGULATOR_ID_VPOS]);
++}
++
+ static const struct regmap_range tps65132_no_reg_ranges[] = {
+ 	regmap_reg_range(TPS65132_REG_APPS_DISP_DISN + 1,
+ 			 TPS65132_REG_CONTROL - 1),
+@@ -225,6 +326,8 @@
+ 	struct device *dev = &client->dev;
+ 	struct tps65132_regulator *tps;
+ 	struct regulator_dev *rdev;
++	const struct regulator_desc *descs = tps_regs_desc;
++	struct regulator_desc *fixed;
+ 	struct regmap *rmap;
+ 	struct regulator_config config = { };
+ 	int id;
+@@ -244,12 +347,30 @@
+ 	i2c_set_clientdata(client, tps);
+ 	tps->dev = dev;
+ 
++	if (of_device_is_compatible(dev->of_node, "xiaomi,ido-tps65132")) {
++		ret = tps65132_ido_init(tps);
++		if (ret)
++			return ret;
++
++		fixed = devm_kmemdup(dev, tps_regs_desc, sizeof(tps_regs_desc), GFP_KERNEL);
++		if (!fixed)
++			return -ENOMEM;
++		for (id = 0; id < TPS65132_MAX_REGULATORS; id++) {
++			fixed[id].of_parse_cb = NULL;
++			fixed[id].ops = &tps65132_ido_ops;
++			fixed[id].n_voltages = 1;
++			fixed[id].fixed_uV = 5000000;
++			fixed[id].enable_time = 800;
++		}
++		descs = fixed;
++	}
++
+ 	for (id = 0; id < TPS65132_MAX_REGULATORS; ++id) {
+ 		config.regmap = rmap;
+ 		config.dev = dev;
+ 		config.driver_data = tps;
+ 
+-		rdev = devm_regulator_register(dev, &tps_regs_desc[id],
++		rdev = devm_regulator_register(dev, &descs[id],
+ 					       &config);
+ 		if (IS_ERR(rdev)) {
+ 			ret = PTR_ERR(rdev);
+@@ -267,9 +388,17 @@
+ };
+ MODULE_DEVICE_TABLE(i2c, tps65132_id);
+ 
++static const struct of_device_id tps65132_of_match[] = {
++	{ .compatible = "xiaomi,ido-tps65132" },
++	{ .compatible = "ti,tps65132" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, tps65132_of_match);
++
+ static struct i2c_driver tps65132_i2c_driver = {
+ 	.driver = {
+ 		.name = "tps65132",
++		.of_match_table = tps65132_of_match,
+ 	},
+ 	.probe_new = tps65132_probe,
+ 	.id_table = tps65132_id,
