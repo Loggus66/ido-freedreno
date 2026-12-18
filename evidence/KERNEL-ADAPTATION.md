@@ -118,6 +118,7 @@ the kernel and recheck placement and the Android product separately.
 | A405 and TSENS limits | Audit gpu_busy, devfreq cooling registration, OPP selection, trip handling, calibration and emergency poweroff semantics before any target load. |
 | Linux 0006 and USB YAML | Compare target cpufreq, OPP and CPR drivers before adjusting schema conditions. Retain the QCS404 negative tests. Reconcile text versus YAML bindings, ChipIdea driver flags and ULPI phandles. Recheck the target arm64 Image header and loader addresses on each rebuild. |
 | Panel | Compare drm_panel_init signature, get_modes connector parameter, panel registration return value, MIPI DSI remove/shutdown callbacks, dev_err_probe, backlight helper and bridge prepare order. Preserve packets, reset timing and discharge order through API changes. Validate PWM and TPS65132 enable GPIO semantics. |
+| Backlight | Re-derive OF and DSI device names, class parent paths, sysfs format, PWM state caching, LPG rounding and suspend behavior. Recheck the [A10 policy and K21 arithmetic](BACKLIGHT.md) against that tree. Verify the driver actually exists on the chosen version. Never reuse 6.1 path or period assumptions untested. |
 | Userspace | Retest the Mesa DRM transport, gralloc export/import across ABIs, client composition and release fences. Repeat policy, firmware and VINTF checks for each kernel. |
 
 ## 5.4+ adaptation procedure

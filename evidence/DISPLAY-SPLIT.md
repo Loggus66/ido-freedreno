@@ -40,7 +40,7 @@ restoring bit 25. Check final flags in both builds. Old persistent values
 may survive an OTA. Never clear data to hide that difference. Check
 additional property sources, inherited packages and init scripts too.
 
-Both paths retain 41 audited vendor copies, the light and memtrack
+At this checkpoint both paths retained 41 audited vendor copies, the light and memtrack
 packages, perfd, KGSL ueventd entries and existing SELinux policy.
 Omitting ppd from this rc leaves its binary and possible external clients
 for review. Disabling LiveDisplay removes calibration in the experiment.
@@ -65,11 +65,10 @@ For a grey input x, the reviewed service truncates x × max / 255. Changing
 only the path would turn inputs 1–25 into index zero on all five PWM
 tables. This is a calculation on sources, with no measured brightness.
 
-Next, isolate an opt-in light implementation. Test identification by the
-actual backlight provider, missing or ambiguous devices, safe range reads,
-zero, nonzero minimum, monotonicity and write errors. Review DAC, SELinux,
-probe timing and resume. Preserve rollback and audit RGB/buttons separately.
-Do not guess a sysfs name or change panel timing or duty tables.
+[A10 and K21](BACKLIGHT.md) supersede this selection in the experimental
+build. The separate ido light package preserves nonzero grey levels in
+the host test. AW2013 remains the rollback provider. Use the matching
+stack argument when comparing module paths.
 
 ## A11 · Memory accounting
 

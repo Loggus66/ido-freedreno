@@ -209,7 +209,7 @@ get_build_var BOARD_GPU_DRIVERS
 get_build_var TARGET_PREBUILT_KERNEL
 get_build_var BOARD_KERNEL_CMDLINE
 get_build_var TARGET_RECOVERY_FSTAB
-m -j4 libGLES_mesa gallium_dri gralloc.ido hwcomposer.ido \
+m -j4 android.hardware.light@2.0-service.ido libGLES_mesa gallium_dri gralloc.ido hwcomposer.ido \
   android.hardware.graphics.allocator@2.0-impl android.hardware.graphics.allocator@2.0-service \
   android.hardware.graphics.mapper@2.0-impl android.hardware.graphics.composer@2.1-service
 m -j4 droid target-files-package otatools
@@ -300,7 +300,8 @@ against inputs/vendor/xiaomi/ido/proprietary/vendor/firmware/.
 ### Resolve residual display consumers before device acceptance
 
 Repeat in both full builds. Follow [A06–A08](ANDROID-LEGACY.md) and [A09–A11](DISPLAY-SPLIT.md). Record
-the selected source paths for memtrack.msm8916 and the AW2013 service.
+the selected source paths for memtrack.msm8916 and the light HAL.
+Use the [A10 and K21 limits](BACKLIGHT.md) when inspecting brightness.
 Inspect linker namespaces and dependencies of copied vendor ELF files
 after removing the old HWC package. Verify that every declared service
 is provided and that no legacy calibration interface is advertised when
@@ -311,7 +312,23 @@ cd "$A"
 get_build_var DEVICE_MANIFEST_FILE
 get_build_var TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS
 m -j4 "$O/module-info.json"
-python3 "$P/scripts/check-ido-providers.py" --module-info "$O/module-info.json"
+stack=rollback
+light=android.hardware.light@2.0-service.aw2013
+if [[ ${IDO_FREEDRENO:-false} == true ]]; then
+    stack=mesa
+    light=android.hardware.light@2.0-service.ido
+fi
+python3 "$P/scripts/check-ido-providers.py" --stack "$stack" --module-info "$O/module-info.json"
+Z="$OUT_DIR/ido-signed-target.zip"
+unzip -Z1 "$Z" | grep -E '(^|/)bin/hw/android[.]hardware[.]lights?(@|-)|/init/.*light.*[.]rc$'
+test "$(unzip -Z1 "$Z" | grep -Ec '^(VENDOR|SYSTEM/vendor)/bin/hw/android[.]hardware[.]lights?(@|-)')" = 1 || exit 1
+unzip -Z1 "$Z" | grep -Fx -e "VENDOR/bin/hw/$light" -e "SYSTEM/vendor/bin/hw/$light" || exit 1
+U=$(unzip -Z1 "$Z" | grep -Ex '(VENDOR|SYSTEM/vendor)/ueventd.rc') || exit 1
+rules=(device/cyanogen/msm8916-common/rootdir/etc/ueventd.qcom.rc)
+if [[ $stack == mesa ]]; then
+    rules+=(device/xiaomi/ido/freedreno/light/ueventd.backlight.rc)
+fi
+unzip -p "$Z" "$U" | cmp - <(cat "${rules[@]}") || exit 1
 git -C hardware/lineage/interfaces rev-parse HEAD
 git -C hardware/qcom-caf/msm8916/display rev-parse HEAD
 find "$O" -name 'init.qcom.display.rc' -print -exec cat {} \;
@@ -330,6 +347,13 @@ and the 19 references cached. If building elsewhere, copy module-info.json
 to that environment. Investigate every mismatched path and compare actual
 source revisions against manifests/DISPLAY-SOURCES.tsv. Confirm installation
 in target-files separately. A path match does not establish a revision.
+
+Require one vendor.light-hal-2-0 service and ILight/default instance.
+Check its binary and rc, source path, executable label and merged policy.
+The experiment needs vendor_ido_light and its two dedicated sysfs types.
+Check for competing light services in every partition. Module metadata
+alone can list both available implementations. Only the intended one
+should ship. The rollback must retain AW2013 and its RGB initialization.
 
 Check for one vendor etc/init/hw/init.qcom.display.rc in each image and
 one import in init.qcom.rc. Compare unpacked content to the selected source.
@@ -372,10 +396,22 @@ adb shell 'dumpsys media.camera; dumpsys media.codec; dumpsys power'
 ```
 
 Confirm ILight registration and brightness write results independently.
+
+```bash
+adb shell 'ps -AZ | grep -i light; getprop init.svc.vendor.light-hal-2-0'
+adb shell 'for n in /sys/class/backlight/*; do readlink -f "$n"; ls -lZ "$n"/brightness "$n"/max_brightness; done'
+adb shell 'logcat -b all -d | grep -Ei "ido-light|avc: denied|vendor.light-hal"'
+```
+
 Identify the backlight provider, its max_brightness, permissions and label.
 After electrical approval test off, 1, 25, 26, midrange and maximum via
-the framework on each supported SKU. Check for unintended blanking,
-suspend/resume and independent button and RGB behavior.
+the framework on each supported SKU. Check for unintended blanking and
+retry after a late probe, cold boot and suspend/resume. Ramp through
+the top three PWM indices and measure actual period, duty and minimum
+usable pulse against 3.10. Stop on electrical limits, flicker or loss of
+control. Record saturation separately from the requested sysfs values.
+The experiment advertises BACKLIGHT only. Confirm unsupported status for
+RGB and buttons and check their original behavior on rollback.
 
 Compare memtrack GL and graphics totals before, during and after a known
 allocation workload. Verify the appropriate service is registered and

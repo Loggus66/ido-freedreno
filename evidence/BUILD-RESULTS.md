@@ -6,6 +6,63 @@ Fetched Linux 6.1 (archive SHA-256 2ca1f17051a430f6fed1196e4952717507171acfd97d9
 minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and drm_hwcomposer
 e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
 
+## A10 and K21 · 42259dd and cea6802
+
+[Scope, paths and PWM results](BACKLIGHT.md). Repeat with the kernel
+tree and DTBs used by K19, the prior Android caches and the new
+[17 references](../manifests/LIGHT-SOURCES.tsv) totaling 337,106 bytes.
+For an empty work/a10 cache add --fetch to test-ido-light.py once.
+Use the [single-patch integration sequence](DEVICE-TEST-PLAN.md) on a
+clean snapshot, including the updated common rootdir/Android.mk.
+
+```bash
+set -eo pipefail
+source work/local-env
+export PYTHONPATH=$PWD/.tools/dt-schema PYTHONDONTWRITEBYTECODE=1
+ulimit -c 0
+./scripts/check-inputs.sh
+IDO_FREEDRENO=true python3 scripts/test-ido-integration.py
+python3 scripts/check-ido-legacy.py
+python3 scripts/check-ido-providers.py
+python3 scripts/test-ido-light.py
+python3 scripts/test-ido-pwm.py
+python3 scripts/check-ido-boot.py
+python3 scripts/test-ido-fixups.py
+python3 scripts/test-ido-kernel.py
+```
+
+All passed at cea6802. Verified clean patches, four switch and earlycon
+combinations plus two unset controls, seven rejected configurations,
+12 negative module path controls, 41 retained vendor copies, 35 legacy,
+19 provider and 14 boot references. The light test derived both paths
+across six DTBs and checked both vendor rc outputs. With Clang 21 the
+backend passed 512 grey values, RGB and alpha cases, disappearance and
+reprobe, multiple providers, unexpected ranges, short writes and errors.
+The initial rc test mistook a comment for a rule. It now ignores comments.
+
+Also ran separately from the repository root in an environment permitting
+LeakSanitizer to inspect the test process.
+
+```bash
+ulimit -c 0
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/test-ido-light.py --sanitize
+```
+
+Passed with GCC ASan, UBSan and leak checking. The initial Clang link
+lacked libclang_rt.asan. GCC linked but LeakSanitizer could not inspect
+threads inside the sandbox. The unrestricted host run succeeded without
+changing system packages. Only the sysfs backend was compiled here.
+
+K21 matched all four SHA-256 pins in test-ido-pwm.py to files in the
+verified Linux 6.1 tarball. Host C replay reproduced saturation on five
+tables. The alternative calculation produced eleven distinct codes per
+table. Kernel, DTBs, original PWM tables and timings remain unchanged.
+The handoff checks for light package and rc selection were also exercised
+with temporary module-info.json files and synthetic target ZIPs. Both
+expected layouts passed. An extra service and incorrect ueventd.rc each
+failed on both layouts. No Android, binder, merged SELinux, PMIC or
+display acceptance.
+
 ## A09–A11 · ceac692 and 155f572
 
 Use the A06 and K19 source caches and work/linux. On an empty provider

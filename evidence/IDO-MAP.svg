@@ -22,7 +22,7 @@
   </defs>
   <rect width="1440" height="1060" fill="#f3f7f9"/>
   <text class="k later" x="48" y="46">XIAOMI REDMI 3  /  IDO     •     MSM8939     •     ADRENO 405</text>
-  <text class="small" x="1392" y="46" text-anchor="end">18.12.2026    /    исходники 155f572</text>
+  <text class="small" x="1392" y="46" text-anchor="end">18.12.2026    /    исходники cea6802</text>
   <text class="main" x="46" y="101">Переход на открытую графику</text>
   <text class="p" x="48" y="140">Экспериментальная ветка Linux 6.1   ·   MSM DRM/KMS + Mesa/Freedreno   ·   Android 11</text>
   <rect x="1018" y="76" width="374" height="68" rx="12" fill="#f6e5e6"/>
@@ -37,12 +37,12 @@
     <rect x="48" y="424" width="408" height="170" rx="14"/>
     <rect x="48" y="616" width="408" height="170" rx="14"/>
     <rect x="516" y="232" width="408" height="170" rx="14"/>
-    <rect x="516" y="616" width="408" height="170" rx="14"/>
+    <rect x="516" y="424" width="408" height="170" rx="14"/>
     <rect x="984" y="232" width="408" height="170" rx="14"/>
     <rect x="984" y="424" width="408" height="170" rx="14"/>
     <rect x="984" y="616" width="408" height="170" rx="14"/>
   </g>
-  <rect x="516" y="424" width="408" height="170" rx="14" fill="#fff3dc" stroke="#d9a451" stroke-width="1.5"/>
+  <rect x="516" y="616" width="408" height="170" rx="14" fill="#fff3dc" stroke="#d9a451" stroke-width="1.5"/>
   <g class="link">
     <path d="M465 317H506"/>
     <path d="M465 509H506"/>
@@ -59,7 +59,7 @@
     <text class="p" y="329">На модели обёртка выравнивает</text>
     <text class="p" y="355">ядро по границе 2 МиБ.</text>
     <text class="p" y="381">Старт других CPU не подтверждён.</text>
-    <text class="k ok" y="454">K01–K09, K19–K20   /   LINUX</text>
+    <text class="k ok" y="454">K01–K09, K19–K21   /   LINUX</text>
     <text class="h" y="489">Собраны ядро и шесть DTB</text>
     <text class="p" y="521">MDP5, DSI, GPU, IOMMU и питание.</text>
     <text class="p" y="547">Проверены UART и eMMC в дереве.</text>
@@ -76,12 +76,12 @@
     <text class="p" y="329">Снять итоговый FDT, x0, MPIDR,</text>
     <text class="p" y="355">адрес Image и карту памяти.</text>
     <text class="p" y="381">Сверить spin-table и версию aboot.</text>
-    <text class="k review" y="454">A10   /   СЛЕДУЮЩИЙ ШАГ</text>
-    <text class="h" y="489">Адаптировать подсветку</text>
-    <text class="p" y="521">AW2013 ищет два старых файла.</text>
-    <text class="p" y="547">Шкалы PWM 0–10 и DCS 0–255.</text>
-    <text class="p" y="573">Не гасить экран на уровнях 1–25.</text>
-    <text class="k review" y="646">A11, A02   /   ПАМЯТЬ И БУФЕРЫ</text>
+    <text class="k review" y="454">A10   /   ЧАСТИЧНО ГОТОВО</text>
+    <text class="h" y="489">Проверить подсветку</text>
+    <text class="p" y="521">Новый HAL, 512 тестов яркости.</text>
+    <text class="p" y="547">Верхние коды PWM совпадают.</text>
+    <text class="p" y="573">Измерить импульсы и яркость.</text>
+    <text class="k review" y="646">A11, A02   /   СЛЕДУЮЩИЙ ШАГ</text>
     <text class="h" y="681">Убрать зависимость от KGSL</text>
     <text class="p" y="713">Проверить memtrack через DRM</text>
     <text class="p" y="739">и DMA-BUF, исключить двойной учёт.</text>

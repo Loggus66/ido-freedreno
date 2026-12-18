@@ -52,7 +52,9 @@ enabled. Negative off precedes positive off by 3 ms. Reset uses TLMM25.
 Five PWM variants request LP11 and 50 ms initial delay. All on packets are
 LP, off packets HS except ILI9881C LP. NT35521S uses sync event, all others
 burst. mdss_dsi_panel.c converts PWM periods to ns. PM8916 bank 0 maps
-to 0xbc00. Verify output pad routing and actual waveform on hardware.
+to 0xbc00. [K21](BACKLIGHT.md) reproduces shorter PWM periods and
+upper code saturation in 6.1. Verify output pad routing and actual
+waveform on hardware.
 Full reset is the reference path. Splash address/ownership, active panel,
 firmware carveouts at boot and secondary CPU release mechanism need device
 confirmation. Check bootloader RAM fixups, spin table and UART before boot.
