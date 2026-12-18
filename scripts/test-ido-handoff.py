@@ -64,6 +64,30 @@ with tempfile.TemporaryDirectory() as tmp:
     placement('FDT overlaps Image', fdt=tags)
     placement('FDT overlaps Image', fdt=base + (out / 'arch/arm64/boot/Image').stat().st_size)
     placement('Image base is not 2 MiB aligned', kernel=base + 0x80000)
+
+    def wrapped(reason=None, load=base + 0x80000, entry=base + 0x200000,
+                fdt=base + 0x1e00000, tree=mock):
+        check([tree], reason, extra=['--image', out / 'arch/arm64/boot/Image',
+                                     '--wrapper-address', hex(load), '--kernel-address', hex(entry),
+                                     '--fdt-address', hex(fdt)])
+
+    wrapped()
+    wrapped('wrapper branch misses Image', entry=base + 0x400000)
+    wrapped('Image base is not 2 MiB aligned', entry=base + 0x80000)
+    wrapped('MiB-aligned ido RAM base', load=base + 0x80004)
+    wrapped('unexpected stock FDT address', fdt=base + 0x1c00000)
+    put('/chosen', 'linux,initrd-start', '0', '82100000')
+    wrapped('unexpected stock ramdisk address')
+    wrapped(load=base + 0x180000, fdt=base + 0x1f00000)
+    put('/chosen', 'linux,initrd-start', '0', f'{ramdisk:x}')
+
+    # A carveout entirely below the aligned Image still conflicts with the wrapper.
+    prefix_conflict = Path(tmp) / 'prefix-reserved.dtb'
+    dts = subprocess.check_output(['dtc', '-q', '-I', 'dtb', '-O', 'dts', mock], text=True)
+    dts = dts.replace('/dts-v1/;', '/dts-v1/;\n/memreserve/ 0x80100000 0x1000;', 1)
+    subprocess.run(['dtc', '-q', '-I', 'dts', '-O', 'dtb', '-o', prefix_conflict, '-'],
+                   input=dts, text=True, check=True)
+    wrapped('wrapper overlaps /memreserve/', tree=prefix_conflict)
     placement('Image overlaps a release slot', kernel=0x81000000)
     placement('Image overlaps /memreserve/', kernel=0x81200000)
     placement('bad FDT size or alignment', fdt=0x81e00001)
@@ -81,4 +105,4 @@ with tempfile.TemporaryDirectory() as tmp:
         check([mock], reason)
     put('/reserved-memory/reserved@83000000', 'reg', '0', '83000000', '0', '1000000')
     check([mock], 'changed fixed reservations', layout=True)
-print('Six static maps OK. Six raw handoffs rejected. Synthetic slot and payload placement tests OK.')
+print('Six static maps OK. Six raw handoffs rejected. Synthetic slot, wrapper and payload tests OK.')

@@ -8,6 +8,8 @@ import subprocess
 import sys
 import zlib
 
+from ido_wrapper import LOAD_OFFSET, layout
+
 # Exclusive ends. See evidence/STAGE1.md for source and limits.
 FIXED = [(0x83000000, 0x85000000), (0x86000000, 0x8dd00000), (0xdfe00000, 0xe0000000)]
 CPUS = {cluster + core for cluster in (0, 0x100) for core in range(4)}
@@ -87,7 +89,16 @@ def check_payloads(args, blob, cells, ram, fixed, reserved, slots):
     require(all(block_end <= a or b <= block_start for a, b in fixed),
             'FDT mapping shares a 2 MiB block with a firmware carveout')
     initrd = (initrd_addr('start'), initrd_addr('end'))
-    payloads = {'Image': image, 'FDT': fdt, 'initrd': initrd}
+    payloads = {}
+    if args.wrapper_address is not None:
+        # Account for the bytes executed before the inner Linux Image.
+        # A plain Image at the aboot address must still fail image_span().
+        expected = layout(args.wrapper_address - LOAD_OFFSET)
+        require(image[0] == expected.entry, 'wrapper branch misses Image')
+        require(fdt[0] == expected.fdt, 'unexpected stock FDT address')
+        require(initrd[0] == expected.ramdisk, 'unexpected stock ramdisk address')
+        payloads['wrapper'] = (expected.load, expected.entry)
+    payloads.update(Image=image, FDT=fdt, initrd=initrd)
     checked = {}
     for label, (lo, hi) in payloads.items():
         require(lo < hi and any(a <= lo and hi <= b for a, b in ram),
@@ -192,10 +203,12 @@ if __name__ == '__main__':
     parser.add_argument('--layout-only', action='store_true', help='check fixed carveouts before loader fixups')
     parser.add_argument('--image', type=Path, help='standalone arm64 Image or Image.gz for Android placement checks')
     parser.add_argument('--kernel-address', type=lambda s: int(s, 0), help='final decompressed Image address')
+    parser.add_argument('--wrapper-address', type=lambda s: int(s, 0),
+                        help='stock aboot wrapper start, with --kernel-address at the inner Image')
     parser.add_argument('--fdt-address', type=lambda s: int(s, 0), help='physical FDT address passed in x0')
     args = parser.parse_args()
     placement = [v is not None for v in (args.image, args.kernel_address, args.fdt_address)]
-    if any(placement) and (not all(placement) or args.layout_only):
+    if (any(placement) or args.wrapper_address is not None) and (not all(placement) or args.layout_only):
         parser.error('use --image, --kernel-address and --fdt-address together without --layout-only')
     failed = False
     for path in args.dtb:
