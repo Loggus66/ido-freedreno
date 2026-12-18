@@ -57,6 +57,13 @@ def panels():
 
             h, v = mode('h', 'width'), mode('v', 'height')
             lanes = sum(PREFIX + 'lane-%s-state' % x in keys for x in range(4))
+            assert [i for i in range(4) if PREFIX + f'lane-{i}-state' in keys] == list(range(lanes))
+            if PREFIX + 'lane-map' in keys:
+                assert get('lane-map', 's') == 'lane_map_0123'
+            assert number('h-sync-pulse') == 1 and number('bl-max-level') == 255
+            assert number('init-delay-us') == (50000 if PREFIX + 'lp11-init' in keys else 0)
+            if number('bl-pmic-pwm-frequency'):
+                assert get('bl-pmic-bank-select') == '0'
             assert number('bpp') == 24 and number('panel-framerate') == 60
             assert get('panel-type', 's') == 'dsi_video_mode'
             seq = {}

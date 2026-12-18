@@ -5,6 +5,8 @@ import runpy
 import subprocess
 import sys
 
+if not __debug__:
+    sys.exit('Run tests without Python optimization')
 root = Path(__file__).resolve().parents[1]
 out = Path(sys.argv[1] if len(sys.argv) > 1 else 'out/kernel')
 boot = out / 'arch/arm64/boot'
@@ -14,7 +16,14 @@ for line in (root / 'linux-overlay/arch/arm64/configs/ido_freedreno_defconfig').
     if line.startswith('CONFIG_'):
         assert line in config, line
 symbols = subprocess.check_output(['aarch64-linux-gnu-nm', out / 'vmlinux'], text=True)
-for symbol in ('ido_probe', 'a4xx_gpu_init', 'msm_dsi_host_init', 'tps65132_probe', 'gcc_msm8939_probe'):
+for symbol in ('ido_probe', 'a4xx_gpu_init', 'msm_dsi_host_init', 'tps65132_probe', 'gcc_msm8939_probe',
+               'qcom_a53pll_probe', 'qcom_apcs_ipc_probe', 'qcom_apcs_msm8916_clk_probe',
+               'qcom_smd_probe', 'qcom_smd_rpm_probe', 'qcom_smem_probe', 'qcom_hwspinlock_probe',
+               'rpm_smd_clk_probe', 'rpmpd_probe', 'rpm_reg_probe', 'qcom_icc_rpm_smd_probe',
+               'qcom_iommu_ctx_probe', 'qcom_iommu_device_probe', 'qcom_scm_probe',
+               'msm8916_pinctrl_probe', 'lpg_probe', 'pwm_backlight_probe', 'mdp5_dev_probe',
+               'dsi_dev_probe', 'dsi_phy_driver_probe', 'qup_i2c_probe', 'sdhci_msm_probe',
+               'msm_serial_probe', 'qfprom_probe', 'tsens_probe', 'tps65132_ido_enable'):
     assert ' ' + symbol + '\n' in symbols, symbol
 
 mdss = '/soc@0/display-subsystem@1a00000'
@@ -38,8 +47,50 @@ def check(profile):
         assert get(node, 'status', 's') == 'okay', node
     assert get('/', 'compatible', 's') == 'xiaomi,ido qcom,msm8939'
     assert get(gpu, 'compatible', 's').startswith('qcom,adreno-405.0 ')
-    assert get(gpu, 'iommus').split()[1::2] == ['1', '2']
-    assert get(mdp, 'iommus').split()[1:] == ['4']
+    assert get('/aliases', 'serial0', 's') == '/soc@0/serial@78b0000'
+    assert get('/aliases', 'mmc0', 's') == '/soc@0/mmc@7824900'
+    rpm = '/smd/rpm/rpm-requests/pm8916-regulators/'
+    for supply, rail in [('vmmc', 'l8'), ('vqmmc', 'l5')]:
+        assert get('/soc@0/mmc@7824900', supply + '-supply') == get(rpm + rail, 'phandle')
+    for cluster in range(2):
+        for core in range(4):
+            addr = cluster * 256 + core
+            cpu = f'/cpus/cpu@{addr:x}'
+            assert int(get(cpu, 'reg')) == addr
+            assert get(cpu, 'enable-method', 's') == 'spin-table'
+            entry = f'/cpus/cpu-map/cluster{cluster}/core{core}'
+            assert get(entry, 'cpu') == get(cpu, 'phandle')
+    for consumer, address, sid, banks in [
+        (mdp, '1ef0000', 17, [(4, 0x1e24000, 58)]),
+        (gpu, '1f08000', 18, [(1, 0x1f09000, 241), (2, 0x1f0a000, 242)])
+    ]:
+        iommu = '/soc@0/iommu@' + address
+        assert int(get(iommu, 'qcom,iommu-secure-id')) == sid
+        start, base, size = map(int, get(iommu, 'ranges').split())
+        expected = []
+        for bank, physical, irq in banks:
+            off = bank * 4096
+            expected.extend([get(iommu, 'phandle'), str(bank)])
+            node = iommu + f'/iommu-ctx@{off:x}'
+            assert get(node, 'reg') == f'{off} 4096'
+            assert start <= off <= start + size - 4096 and base + off - start == physical
+            assert get(node, 'interrupts') == f'0 {irq} 4'
+            assert get(node, 'compatible', 's') == 'qcom,msm-iommu-v1-ns'
+        assert get(consumer, 'iommus').split() == expected
+    table = gpu + '/opp-table'
+    rates = [19200000, 220000000, 400000000, 465000000, 550000000]
+    children = subprocess.check_output(['fdtget', '-l', dtb, table], text=True).split()
+    assert set(children) == {f'opp-{r}' for r in rates}
+    for rate in rates:
+        opp = table + f'/opp-{rate}'
+        assert get(opp, 'opp-hz') == f'0 {rate}'
+        status = subprocess.check_output(['fdtget', '-d', 'okay', dtb, opp, 'status'], text=True)
+        assert status.strip() == ('disabled' if rate > 220000000 else 'okay')
+    assert get(dsi, 'clock-names', 's') == 'mdp_core iface bus byte pixel core'
+    assert get(dsi, 'vdda-supply') == get(rpm + 'l2', 'phandle')
+    assert get(bias, 'compatible', 's') == 'xiaomi,ido-tps65132 ti,tps65132'
+    assert get(bias, 'vccio-supply') == get(dsi, 'vddio-supply') == get(rpm + 'l6', 'phandle')
+    assert get(panel, 'vdd-supply') == get(rpm + 'l17', 'phandle')
     for node in (gpu, mdp, dsi):
         assert get(node, 'clocks')
     tsens = '/soc@0/thermal-sensor@4a9000'
@@ -47,6 +98,12 @@ def check(profile):
     assert get(tsens, '#qcom,sensors') == '10'
     assert get(tsens, 'nvmem-cells') == get(calib, 'phandle')
     assert get(calib, 'reg') == '160 92'
+    for sensor, name in zip([5, 6, 7, 8, 9, 3], ['cpu0', 'cpu1', 'cpu2', 'cpu3', 'cpu4567', 'gpu']):
+        zone = '/thermal-zones/' + name + '-thermal'
+        trip = zone + '/trips/' + ('gpu-crit' if name == 'gpu' else 'trip1')
+        assert get(zone, 'thermal-sensors') == get(tsens, 'phandle') + ' ' + str(sensor)
+        assert get(zone, 'polling-delay') == '250'
+        assert get(trip, 'type', 's') == 'critical' and get(trip, 'temperature') == '80000'
     assert get(tx, 'remote-endpoint') == get(rx, 'phandle')
     assert get(rx, 'remote-endpoint') == get(tx, 'phandle')
     assert get(tx, 'data-lanes').split() == list(map(str, range(profile['lanes'])))
@@ -63,7 +120,12 @@ def check(profile):
     if profile['pwm']:
         assert get(panel, 'backlight') == get('/backlight', 'phandle')
         assert get('/backlight', 'pwms').split()[1:] == ['0', str(profile['pwm'] * 1000)]
-    print(dtb.name, 'OK')
+    # Ideal 28nm PLL ratios only. No CCF rounding or measured lock implied.
+    pixel = profile['clock'] * 1000
+    byte = pixel * 3 // profile['lanes']
+    vco = byte * (4 if byte * 4 >= 350000000 else 8)
+    assert 350000000 <= vco <= 750000000 and vco % pixel == 0
+    print(dtb.name, 'OK, ideal pixel/byte/VCO Hz', pixel, byte, vco)
 
 
 for item in runpy.run_path(str(root / 'scripts/ido-panels.py'))['panels']():
