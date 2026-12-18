@@ -8,10 +8,12 @@ e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
 
 ## Latest Linux pass
 
-See [STAGE1](STAGE1.md) for f55d111 and 3f170d0. Clean build and
-host checks passed, 12 binding documents passed, full DTB validation
-exited 1 with 102 diagnostics. The loader check rejected all six raw
-DTBs. The historical Linux hashes below are obsolete for this tree.
+See [STAGE1](STAGE1.md) for the clean Linux 6.1 run with patches
+0001–0006 and the latest hashes. At b4a1f4a the six DTBs passed full
+validation with 15 changed binding documents. At 31a9313 the expanded
+handoff tests passed with both clean and incremental Image builds.
+The raw DTBs still fail the loader check. The earlier 102 diagnostics
+at 3f170d0 and the Linux hashes at 8d4aa87 are historical.
 
 ## Unmodified baselines
 
@@ -43,6 +45,8 @@ python3 scripts/ido-panels.py --check
 ./scripts/build-kernel.sh
 python3 scripts/test-ido-kernel.py
 python3 scripts/test-ido-handoff.py
+# With dtschema 2026.12 available in .tools/dt-schema
+PYTHONPATH="$PWD/.tools/dt-schema" python3 scripts/test-ido-bindings.py
 make -C work/linux O="$PWD/out/kernel" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
     -j4 W=1 drivers/gpu/drm/panel/panel-xiaomi-ido.o
 ./scripts/build-mesa-host.sh

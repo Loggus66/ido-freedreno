@@ -1,7 +1,8 @@
 # Linux 6.1 engineering checkpoint
 
-Kernel changes `f55d111`, tests `3f170d0`. The current checklist uses
-K01–K10 for this pass. The source of hardware observations is
+Kernel changes `f55d111`, tests `3f170d0`, bindings `b4a1f4a` and
+placement tests `31a9313`. K01–K09 and K11 passed offline. K10 needs
+an actual loader handoff. The source of hardware observations is
 `inputs/images/ido-Image.gz-dtb`, SHA-256
 `dd0688a6c45d842e64d1b73903750521d9b4f7c008816505e80b7338f3344893`.
 See [board inventory](INVENTORY.md) for panel identities. Below, downstream
@@ -14,9 +15,9 @@ Use the [fresh checkout recipe](BUILD-RESULTS.md) through the kernel test.
 The Linux archive SHA-256 is
 `2ca1f17051a430f6fed1196e4952717507171acfd97d96577212502703b25deb`.
 Apply the overlay first, then 0001 build, 0002 compatible, 0003 TPS65132,
-0004 DSI and 0005 providers in lexical order. The clean repeat used a
-fresh directory under work, an independent extraction of the archive
-and a reflink-capable copy of that pristine tree. Equivalent commands
+0004 DSI, 0005 providers and 0006 CPR binding in lexical order. The
+clean repeat used a fresh directory under work and an independent
+extraction of the archive. Equivalent commands
 after preparing the local tool environment and cache are below.
 
 ```bash
@@ -38,15 +39,15 @@ for f in patches/linux/*.patch; do
 done
 make -C work/linux O="$PWD/out/kernel" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
     -j4 W=1 drivers/regulator/tps65132-regulator.o drivers/gpu/drm/panel/panel-xiaomi-ido.o
-# This last check currently returns 1. Keep the diagnostics.
-PYTHONPATH="$PWD/.tools/dt-schema" python3 scripts/test-ido-bindings.py
+PYTHONPATH="$PWD/.tools/dt-schema" python3 scripts/test-ido-bindings.py \
+    --linux "$c/work/linux" --out "$c/out/kernel"
 ```
 
-All five patches applied with zero fuzz. Image.gz and six DTBs built.
+All six patches applied with zero fuzz. Image.gz and six DTBs built.
 The six DTBs matched the incremental build byte for byte. GCC 15 emitted
 four array-bounds warnings in unchanged arm64/kernel/setup.c and
 net/socket.c. No ido DTC warnings. The two W=1 objects passed.
-All five patches passed checkpatch via stdin. Passing committed patch
+All six patches passed checkpatch via stdin. Passing committed patch
 paths directly triggered file mode and flagged required diff context spaces.
 With -f on the changed overlay files the only warning was the literal
 qcom,adreno-405.0. The regular expression in display/msm/gpu.yaml covers it.
@@ -54,7 +55,7 @@ qcom,adreno-405.0. The regular expression in display/msm/gpu.yaml covers it.
 SHA-256 for the clean build only. Kernel build metadata can change Image.gz.
 
 ```text
-fcb96cb711f0cc1aa532eeae1bb9b53c923a1866a853e6885566daf5f7bbf732  Image.gz
+82785c38a4a72d299db8fbc201cec5b349d99b8c5374052fdce8a42e1bd74592  Image.gz
 2a9a002edb59b055a052dfbdeb980f446f5c4021429830606f4be5ab4a8cdee6  dts/qcom/msm8939-xiaomi-ido-hx8394f-boe-720p.dtb
 feb0cf740e09c9c105fa7bf3e630cf60f6d0dd013adda737b8a84445ef69e05a  dts/qcom/msm8939-xiaomi-ido-ili9881c-tianma-720p.dtb
 7172fb43ef138ade9ee0cfddcc7f7b9316e78c52985d399dc66c885e868e43aa  dts/qcom/msm8939-xiaomi-ido-nt35521s-ebbg-720p.dtb
@@ -138,7 +139,7 @@ Follow [device steps](DEVICE-TEST-PLAN.md) before considering any boot.
 
 ## Binding diagnostics
 
-Local dtschema 2026.12 validated 12 modified or new documents. The full
+At 3f170d0 local dtschema 2026.12 validated 12 modified or new documents. The full
 tree compiler still warns about an unrelated legacy Samsung I2C schema
 and duplicate IDs. 0004 describes the legacy DSI clocks and 1–4 lanes,
 preserving the generic four-lane constraints. 0005 adjusts SNOC,
@@ -147,16 +148,97 @@ cannot provide missing SAW idle support. A temporary NT35521S copy with
 vdda-supply deleted, clock-names set to invalid and OUTP max changed to
 5100000 produced all three expected classes of errors.
 
-**K09 remains open.** Full unfiltered validation dropped from 307 to
-102 lines containing .dtb: on the same six variants. No errors were
-subtracted from the reported count. The remaining two groups are
+### K09 · b4a1f4a
 
-- 96 in cpufreq/qcom-cpufreq-nvmem.yaml, requiring power-domains and
-  power-domain-names for eight CPUs × six DTBs. The binding selects
-  msm8939, while drivers/cpufreq/qcom-cpufreq-nvmem.c associates cpr
-  with qcs404 and lacks an msm8939 match. No CPR provider is established
-  here. Review upstream binding and driver history together before
-  proposing a correction. Never add a fictitious power domain.
-- 6 dt-core errors for ahb-burst-config on disabled usb@78d9000. The
-  property is documented in usb/ci-hdrc-usb2.txt. Review a typed binding
-  against that controller when porting USB. No USB changes in this pass.
+The original 307 DTB diagnostics dropped to 102 at 3f170d0. Reproduced
+the latter on 4adfe54 before editing. The same six DTBs at b4a1f4a
+gave **zero DTB diagnostics** on both the existing and clean trees.
+15 binding documents passed. Unfiltered dtb_validate produced no output.
+The separate schema compiler still reports inherited warnings including
+duplicate IDs, missing types and a skipped Samsung I2C schema. The test
+checks that every changed document made it into the compiled schema.
+This does not prove that every device in the SoC has a binding.
+
+**CPU.** 96 diagnostics were two requirements for each of eight CPUs
+on six boards. Linux 6.1 drivers/cpufreq/qcom-cpufreq-nvmem.c associates
+the cpr domain with QCS404. drivers/soc/qcom/cpr.c matches qcs404-cpr.
+The MSM8939 downstream FDT above instead uses qcom,cpr-regulator,
+apc_corner at 0xb018000, with qcom,cpr-enable. CPU_FREQ and QCOM_CPR
+remain off. No voltage implementation or CPU OPP table was added.
+
+0006 adapts [Christian Marangi's upstream change](https://github.com/torvalds/linux/commit/389de9c5a677c0d950528ee7d1871366ad2a6fd8)
+using the conditional from [Linux v6.4](https://raw.githubusercontent.com/torvalds/linux/v6.4/Documentation/devicetree/bindings/cpufreq/qcom-cpufreq-nvmem.yaml),
+SHA-256 `1ad59005bf4b7f4045a8f194ae78a55b72dd48ca9c33737d08f10986d4ef571c`.
+Keep the SoC selector, object type for cpus and existing 6.1 OPP
+bindings. Scope CPU domain and required-opps requirements to QCS404.
+The complete upstream diff depended on a different OPP schema layout.
+
+**USB.** The six dt-core errors resulted from an untyped ahb-burst-config
+on disabled usb@78d9000. Linux 6.1 usb/ci-hdrc-usb2.txt specifies 0–7.
+drivers/usb/chipidea/core.c sets an override flag on a successful u32 read.
+An explicit zero therefore differs from an omitted property. No DTS
+or runtime driver changes were made. Adapted files under
+Documentation/devicetree/bindings/usb in linux-overlay are
+
+- [ci-hdrc-usb2.yaml v6.12](https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/devicetree/bindings/usb/ci-hdrc-usb2.yaml),
+  input SHA-256 `3d2760da27eb9130d977f47ea9ebc18615699e8b614dfbebe2b6f40ed1c8bed4`.
+  Describe phy-select as one phandle with two arguments per ci_hdrc_msm.c.
+- [chipidea,usb2-common.yaml v6.12](https://raw.githubusercontent.com/torvalds/linux/v6.12/Documentation/devicetree/bindings/usb/chipidea,usb2-common.yaml),
+  input SHA-256 `2b11831b4f1131836d9f18cc4d15746d2527096bcedcc7ecc75bfc556899f0f3`.
+  Specify one cell per extcon entry. The original phandle-array items in
+  both documents failed the local meta-schema. The 6.1 text is retained.
+
+**Controls.** The test decodes the unmodified qcs404-evb-1000.dtb from
+the same dtbs build. Only its root CPU/OPP schema is exercised. Individually
+removing power-domains, power-domain-names and required-opps fails as
+expected. On decoded ido nodes the USB value 7 passes, 8 fails, and
+removing DSI vdda or bias vccio fails. These isolated in-memory tests
+run separately from validation of the six intact DTBs. The examples from
+the CPR and ChipIdea controller schemas also compiled and validated without
+diagnostics. To repeat after setting up the local Python dependencies use
+
+```bash
+set -eo pipefail
+export PYTHONPATH="$PWD/.tools/dt-schema"
+b=work/linux/Documentation/devicetree/bindings
+tmp=$(mktemp -d "$PWD/work/schema-check.XXXXXX")
+for y in "$b"/{usb/ci-hdrc-usb2,cpufreq/qcom-cpufreq-nvmem}.yaml; do
+    python3 -c 'from dtschema.extract_example import main; main()' "$y" |
+        gcc -E -nostdinc -Iwork/linux/scripts/dtc/include-prefixes -undef -D__DTS__ -x assembler-with-cpp - |
+        dtc -I dts -O dtb -o "$tmp/$(basename "$y" .yaml).example.dtb" -
+done
+python3 -c 'from dtschema.mk_schema import main; main()' -j -o "$tmp/schema.json" "$b"
+python3 -c 'from dtschema.dtb_validate import main; main()' -s "$tmp/schema.json" "$tmp"/*.example.dtb
+```
+
+### K11 · 31a9313
+
+Linux 6.1 Documentation/arm64/booting.rst requires a decompressed Image
+at text_offset from a 2 MiB aligned base. The effective image_size
+includes space beyond the file. On both builds text_offset is zero,
+flags 0xa, Image length 0xb60200 and image_size 0xbd0000. The checker
+uses the larger extent, tests the 8-byte alignment and 2 MiB size limit
+of the FDT, and conservatively rejects a 2 MiB mapping shared with a
+fixed no-map region. It checks /chosen initrd bounds, the shared
+1 GiB aligned 32 GiB window, RAM, overlaps and release slots. Explicit
+reservations exactly matching the FDT or initrd are accepted. Review
+other overlapping reservations manually. This Android placement mode
+requires an initrd. The original DT-only mode cannot check these addresses.
+
+Under inputs/lineageos/device, cyanogen/msm8916-common/BoardConfigCommon.mk
+sets base 0x80000000 and tags offset 0x01e00000. xiaomi/ido/BoardConfig.mk
+includes it and sets tags offset 0x100, ramdisk offset 0x02000000.
+The opt-in AOSP patch leaves those literals in place. If the decompressed
+Image starts at the base, its extent is [0x80000000, 0x80bd0000).
+An FDT at 0x80000100 would overlap. A ramdisk at 0x82000000 would have
+16 MiB before the splash reservation begins. These are **conditional**
+results. Neither Make literals nor the stock boot header identify final
+physical addresses after possible loader relocation.
+
+scripts/test-ido-handoff.py exercised both Image and Image.gz, the tags
+collision, a collision beyond the file but within image_size, bad
+alignment, release slots, other reservations, missing and invalid initrd,
+out-of-RAM FDT and the splash boundary. The synthetic placements are
+test data only. K10 needs the exact loader-exported DTB, physical x0,
+decompressed kernel start, boot MPIDR and loader trace. Compare with
+[the device procedure](DEVICE-TEST-PLAN.md) before considering a boot.

@@ -30,7 +30,7 @@ UART routing and recovery access without Android. Resolve bias limits,
 TLMM/clock and thermal diagnostics in KERNEL-ADAPTATION.md before load.
 Do not use the test kernel as a general phone kernel.
 
-### K10 and D02 before attempting a reference boot
+### K10, K11 and D02 before attempting a reference boot
 
 Capture the exact Linux 6.1 FDT after final bootloader fixups through
 the reviewed loader debug/export facility. Record boot MPIDR independently
@@ -38,10 +38,22 @@ from the loader trace. Neither the downstream live tree nor a decompiled
 and recompiled tree proves this handoff. Run from the package root.
 
 ```bash
-python3 scripts/check-ido-handoff.py --boot-mpidr "${BOOT_MPIDR:?use measured MPIDR}" "${FINAL_FDT:?use loader export}"
+python3 scripts/check-ido-handoff.py \
+  --boot-mpidr "${BOOT_MPIDR:?use measured MPIDR}" \
+  --image "${ARM64_IMAGE:?standalone Image or Image.gz from this build}" \
+  --kernel-address "${IMAGE_PA:?physical start after decompression}" \
+  --fdt-address "${FDT_PA:?physical x0 at kernel entry}" \
+  "${FINAL_FDT:?use loader export}"
 ```
 
-The checker assumes 0x100 if omitted. Stop on any error or missing trace.
+Use the same standalone kernel as the engineering boot image, excluding
+any appended DTB. Pass decimal or 0x-prefixed numbers. Verify Image and
+ramdisk hashes, initrd start and exclusive end in /chosen against the
+loader log, including any decompressor scratch and staging areas. Never
+substitute BoardConfig tags, compressed load address or file size for
+the observed addresses and effective Image size. In this build a kernel
+at 0x80000000 and FDT at 0x80000100 would collide. The 0x100 default for
+the boot MPIDR is a separate assumption. Stop on any error or missing trace.
 Verify RAM sizes against the real SKU, dynamic allocations, splash, TZ,
 modem, kernel, initrd and DTB placement. Check the reserved spin code,
 zeroed and aligned 64-bit release slots and little-endian wait protocol

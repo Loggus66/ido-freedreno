@@ -53,6 +53,15 @@ Full reset is the reference path. Splash address/ownership, active panel,
 firmware carveouts at boot and secondary CPU release mechanism need device
 confirmation. Check bootloader RAM fixups, spin table and UART before boot.
 
+## CPU voltage and boot placement
+
+The appended DTB above has qcom,cpr-regulator at 0xb018000, with
+qcom,cpr-enable, three fuse corners and an APC step of 12500 µV.
+This is evidence of downstream configuration. It does not show a live
+voltage or support for the QCS404 CPU power-domain API. See
+[the Linux pass](STAGE1.md) for the loader address hypotheses from
+BoardConfigCommon.mk and the ido BoardConfig.mk override.
+
 ## Android
 
 Under inputs/lineageos, device/cyanogen/msm8916-common/msm8916.mk

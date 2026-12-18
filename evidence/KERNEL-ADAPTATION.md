@@ -21,7 +21,7 @@ The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-pho
 
 ## Changes against 6.1
 
-- The only imported complete file is
+- The complete imported SoC file is
   [upstream msm8939.dtsi at Linux v6.12](https://raw.githubusercontent.com/torvalds/linux/v6.12/arch/arm64/boot/dts/qcom/msm8939.dtsi),
   SHA-256 59c1c45614ffae3976e70d921f9d0fa93b598c0337522410cee633e05e3b0971
   before adaptation, same path under linux-overlay. It uses
@@ -68,6 +68,12 @@ The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-pho
   full Android kernel requirements and unrelated phone drivers are outside
   this configuration. No assumption of ADB on the reference kernel.
 
+- Patch 0006 adapts upstream CPR schema commit 389de9c5a677. Two
+  ChipIdea USB schemas from v6.12 were also adapted. [K09](STAGE1.md)
+  records URLs, source hashes and changes. This only changes validation.
+  The downstream CPR regulator at 0xb018000 still has no verified 6.1
+  equivalent for this board. Keep CPU DVFS off pending an electrical review.
+
 ## Reviewed adaptation map for a selected 5.4+ tree
 
 | Source unit | Required review and rebuild |
@@ -78,6 +84,7 @@ The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-pho
 | Linux 0003 | Recheck TPS65132 descriptor layout, devm_regulator_get_enable and fwnode GPIO helpers on the target. Preserve deferred probe and unwind, two fixed rails, phone mode, pull-downs and ENN-before-ENP delay. Verify I2C timing electrically. |
 | Linux 0004–0005 and YAML overlays | Review each target schema or text binding. Preserve legacy DSI clocks and real lane count. Audit PMIC child nodes, SAW, SMD, SNOC and qcom_iommu matches in code. The schemas alone cannot add provider support. |
 | A405 and TSENS limits | Audit gpu_busy, devfreq cooling registration, OPP selection, trip handling, calibration and emergency poweroff semantics before any target load. |
+| Linux 0006 and USB YAML | Compare target cpufreq, OPP and CPR drivers before adjusting schema conditions. Retain the QCS404 negative tests. Reconcile text versus YAML bindings, ChipIdea driver flags and ULPI phandles. Recheck the target arm64 Image header and loader addresses on each rebuild. |
 | Panel | Compare drm_panel_init signature, get_modes connector parameter, panel registration return value, MIPI DSI remove/shutdown callbacks, dev_err_probe, backlight helper and bridge prepare order. Preserve packets, reset timing and discharge order through API changes. Validate PWM and TPS65132 enable GPIO semantics. |
 | Userspace | Retest the Mesa DRM transport, gralloc export/import across ABIs, client composition and release fences. Repeat policy, firmware and VINTF checks for each kernel. |
 
