@@ -1,0 +1,218 @@
+diff --git a/device/xiaomi/ido/BoardConfig.mk b/device/xiaomi/ido/BoardConfig.mk
+index ff3cf44..c1a9338 100644
+--- a/device/xiaomi/ido/BoardConfig.mk
++++ b/device/xiaomi/ido/BoardConfig.mk
+@@ -26,6 +26,7 @@ TARGET_DISABLE_POSTRENDER_CLEANUP := true
+ ALLOW_MISSING_DEPENDENCIES := true
+ 
+ DEVICE_PATH := device/xiaomi/ido
++TARGET_BOARD_KERNEL_HEADERS := $(DEVICE_PATH)/kernel-headers
+ 
+ # Audio
+ AUDIO_FEATURE_ENABLED_ANC_HEADSET := true
+diff --git a/device/xiaomi/ido/device.mk b/device/xiaomi/ido/device.mk
+index 4628b5f..0878010 100644
+--- a/device/xiaomi/ido/device.mk
++++ b/device/xiaomi/ido/device.mk
+@@ -53,9 +53,24 @@ PRODUCT_PACKAGES += \
+     android.hardware.bluetooth@1.0-service
+ 
+ # Camera
++include device/xiaomi/ido/camera/tuning_modules.mk
++
++PRODUCT_PACKAGES += \
++    $(IDO_RECOVERED_CAMERA_MODULES)
++
+ PRODUCT_PACKAGES += \
+     camera.msm8916 \
++    libjpegdhw \
++    libjpegehw \
+     libmm-qcamera \
++    libmmcamera2_frame_algorithm \
++    libmmipl \
++    libmmjpeg \
++    libmmqjpeg_codec \
++    liboemcamera \
++    libqomx_core \
++    libqomx_jpegdec \
++    libqomx_jpegenc \
+     libshim_camera \
+     Snap
+ 
+diff --git a/vendor/xiaomi/ido/ido-vendor.mk b/vendor/xiaomi/ido/ido-vendor.mk
+index 70447b0..803cccf 100644
+--- a/vendor/xiaomi/ido/ido-vendor.mk
++++ b/vendor/xiaomi/ido/ido-vendor.mk
+@@ -86,134 +86,12 @@ PRODUCT_COPY_FILES += \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libacdb-fts.so:$(TARGET_COPY_OUT_VENDOR)/lib/libacdb-fts.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libacdbloader.so:$(TARGET_COPY_OUT_VENDOR)/lib/libacdbloader.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libacdbrtac.so:$(TARGET_COPY_OUT_VENDOR)/lib/libacdbrtac.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_dw9718s.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_dw9718s.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_dw9718s_camcorder.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_dw9718s_camcorder.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_dw9718s_camera.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_dw9718s_camera.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_dw9761b.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_dw9761b.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_dw9761b_camcorder.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_dw9761b_camcorder.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_dw9761b_camera.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_dw9761b_camera.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_a11.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_a11.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_a11_camcorder.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_a11_camcorder.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_a11_camera.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_a11_camera.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_camcorder.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_camcorder.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_camera.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_camera.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_h2x.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_h2x.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_h2x_camcorder.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_h2x_camcorder.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libactuator_rohm_bu64243gwz_h2x_camera.so:$(TARGET_COPY_OUT_VENDOR)/lib/libactuator_rohm_bu64243gwz_h2x_camera.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libadiertac.so:$(TARGET_COPY_OUT_VENDOR)/lib/libadiertac.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libadreno_utils.so:$(TARGET_COPY_OUT_VENDOR)/lib/libadreno_utils.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libadsprpc.so:$(TARGET_COPY_OUT_VENDOR)/lib/libadsprpc.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libarcsoft_beauty_shot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libarcsoft_beauty_shot.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libaudcal.so:$(TARGET_COPY_OUT_VENDOR)/lib/libaudcal.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libc2d30-a4xx.so:$(TARGET_COPY_OUT_VENDOR)/lib/libc2d30-a4xx.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov13853_q13853a_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov13853_q13853a_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov13853_q13853a_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov13853_q13853a_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov13853_q13853a_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov13853_q13853a_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov13853_q13853a_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov13853_q13853a_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov13853_q13853a_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov13853_q13853a_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov13853_q13853a_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov13853_q13853a_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov13853_q13853a_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov13853_q13853a_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_86001_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_86001_zsl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_sunny_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_sunny_zsl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_a11_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_a11_zsl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_lenplus_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_lenplus_zsl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_qtech_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_qtech_zsl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_sunny_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_sunny_zsl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_ov5670_q5v41b_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_ov5670_q5v41b_zsl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_qtech_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_qtech_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_qtech_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_qtech_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_qtech_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_qtech_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_qtech_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_qtech_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_qtech_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_qtech_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_qtech_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_qtech_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_qtech_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_qtech_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_sunny_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_sunny_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_sunny_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_sunny_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_sunny_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_sunny_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_sunny_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_sunny_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_sunny_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_sunny_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_sunny_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_sunny_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k3l8_sunny_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k3l8_sunny_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_common.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_common.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_default_video.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_default_video.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_hfr_120fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_hfr_120fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_hfr_60fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_hfr_60fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_hfr_90fps.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_hfr_90fps.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_liveshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_liveshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_preview.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_preview.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_snapshot.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_snapshot.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_video_hd.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_video_hd.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libchromatix_s5k5e8_zsl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libchromatix_s5k5e8_zsl.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libdiag.so:$(TARGET_COPY_OUT_VENDOR)/lib/libdiag.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libdisp-aba.so:$(TARGET_COPY_OUT_VENDOR)/lib/libdisp-aba.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libdsutils.so:$(TARGET_COPY_OUT_VENDOR)/lib/libdsutils.so \
+@@ -225,8 +103,6 @@ PRODUCT_COPY_FILES += \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libidl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libidl.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libimscamera_jni.so:$(TARGET_COPY_OUT_VENDOR)/lib/libimscamera_jni.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libizat_core.so:$(TARGET_COPY_OUT_VENDOR)/lib/libizat_core.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libjpegdhw.so:$(TARGET_COPY_OUT_VENDOR)/lib/libjpegdhw.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libjpegehw.so:$(TARGET_COPY_OUT_VENDOR)/lib/libjpegehw.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/liblbs_core.so:$(TARGET_COPY_OUT_VENDOR)/lib/liblbs_core.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libllvm-glnext.so:$(TARGET_COPY_OUT_VENDOR)/lib/libllvm-glnext.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libllvm-qcom.so:$(TARGET_COPY_OUT_VENDOR)/lib/libllvm-qcom.so \
+@@ -237,7 +113,6 @@ PRODUCT_COPY_FILES += \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmm-qdcm.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmm-qdcm.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera2_c2d_module.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera2_c2d_module.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera2_cpp_module.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera2_cpp_module.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera2_frame_algorithm.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera2_frame_algorithm.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera2_iface_modules.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera2_iface_modules.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera2_imglib_modules.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera2_imglib_modules.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera2_is.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera2_is.so \
+@@ -269,11 +144,7 @@ PRODUCT_COPY_FILES += \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera_tintless_bg_pca_algo.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera_tintless_bg_pca_algo.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera_tuning.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera_tuning.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmmcamera_wavelet_lib.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmcamera_wavelet_lib.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libmmipl.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmipl.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libmmjpeg.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmjpeg.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libmmqjpeg_codec.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmmqjpeg_codec.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libmorpho_panorama_gp.so:$(TARGET_COPY_OUT_VENDOR)/lib/libmorpho_panorama_gp.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/liboemcamera.so:$(TARGET_COPY_OUT_VENDOR)/lib/liboemcamera.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libqcci_legacy.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqcci_legacy.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libqdi.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqdi.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libqdp.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqdp.so \
+@@ -281,8 +152,6 @@ PRODUCT_COPY_FILES += \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libqmi_client_helper.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqmi_client_helper.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libqmi_client_qmux.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqmi_client_qmux.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libqmiservices.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqmiservices.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libqomx_jpegdec.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqomx_jpegdec.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/libqomx_jpegenc.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqomx_jpegenc.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libqti-perfd-client.so:$(TARGET_COPY_OUT_VENDOR)/lib/libqti-perfd-client.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/librs_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib/librs_adreno.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/librs_adreno_sha1.so:$(TARGET_COPY_OUT_VENDOR)/lib/librs_adreno_sha1.so \

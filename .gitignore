@@ -1,0 +1,10 @@
+/.cache/
+/.tools/
+/work/
+/out/
+/scripts/__pycache__/
+*.pyc
+*.core
+/core
+/core.*
+/evidence/logs/

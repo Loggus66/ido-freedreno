@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "large_archive_total_bytes": 876833454,
+  "large_archive_note": "Linux, Ghidra, Temurin JDK, and Node.js only. REA, Rizin, two small AOSP repositories, and operating-system packages are additional. This is a network budget, not the larger unpacked disk requirement.",
+  "linux": {
+    "version": "6.1",
+    "url": "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.1.tar.xz",
+    "sha256": "2ca1f17051a430f6fed1196e4952717507171acfd97d96577212502703b25deb",
+    "sha256_source": "https://cdn.kernel.org/pub/linux/kernel/v6.x/sha256sums.asc",
+    "size": 134728520,
+    "archive": "linux-6.1.tar.xz",
+    "directory": "work/linux"
+  },
+  "node": {
+    "version": "22.23.4",
+    "url": "https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-x64.tar.xz",
+    "sha256": "1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce",
+    "size": 31029996,
+    "archive": "node-v22.23.4-linux-x64.tar.xz",
+    "directory": ".tools/node"
+  },
+  "rea": {
+    "version": "7.1.0",
+    "package": "rea-agents@7.1.0",
+    "tarball": "https://registry.npmjs.org/rea-agents/-/rea-agents-7.1.0.tgz",
+    "integrity": "sha512-hUVnKHWF5V2E6S8qFzNsCb80Zy4agVynuv1+4ZzHV0Wt8vVZx2M3OESjrOKORLi5fPYysCnWhAoz4mh+obBkFg==",
+    "unpacked_size": 208246571,
+    "node_engines": "^22.23.4 || ^24.22.1 || >=26.12.1"
+  },
+  "jdk": {
+    "version": "25.0.5.1+2",
+    "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+    "sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+    "size": 141362230,
+    "archive": "OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+    "directory": ".tools/jdk"
+  },
+  "ghidra": {
+    "version": "12.2_PUBLIC",
+    "url": "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip",
+    "sha256": "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67",
+    "size": 569712708,
+    "archive": "ghidra_12.2_PUBLIC_20261016.zip",
+    "directory": ".tools/ghidra"
+  },
+  "drm_hwcomposer": {
+    "url": "https://android.googlesource.com/platform/external/drm_hwcomposer",
+    "tag": "android-11.0.0_r46",
+    "commit": "e6aedbde1d66fb03c078726fcb8eda55983bdb75",
+    "directory": "work/drm_hwcomposer"
+  },
+  "minigbm": {
+    "url": "https://android.googlesource.com/platform/external/minigbm",
+    "tag": "android-11.0.0_r46",
+    "commit": "aa65a6a67cd41390d4e8a0f87e20d3191db2994d",
+    "directory": "work/minigbm"
+  },
+  "rizin": {
+    "url": "https://github.com/rizinorg/rizin.git",
+    "tag": "v0.9.1",
+    "commit": "c3a90e9226d977f58f4e9c75f78fa6b07afe13c7",
+    "source_directory": ".tools/src/rizin",
+    "prefix": ".tools/rizin"
+  }
+}

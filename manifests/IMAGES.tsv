@@ -1,0 +1,2 @@
+path	bytes	sha256	origin	purpose
+inputs/images/ido-Image.gz-dtb	7906609	dd0688a6c45d842e64d1b73903750521d9b4f7c008816505e80b7338f3344893	/srv/build/lineageos/18_1/out/target/product/ido/obj/KERNEL_OBJ/arch/arm64/boot/Image.gz-dtb	Built downstream 3.10.108 kernel with appended DTB; inspect boot payload and compare panel/SoC data. No boot.img was present in the build output, so none is included or claimed.

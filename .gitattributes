@@ -1,0 +1,9 @@
+*.md text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.tsv text eol=lf
+*.patch text eol=lf
+*.so binary
+*.fw binary
+*.gz-dtb binary
