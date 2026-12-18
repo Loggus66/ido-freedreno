@@ -18,6 +18,9 @@ See [status](evidence/STATUS.md), [offline reproduction](evidence/BUILD-RESULTS.
 and [device integration](evidence/DEVICE-TEST-PLAN.md). The reference builds
 six panel-specific DTBs. Identify the actual panel before packaging one.
 Android keeps the downstream selection by default.
+The optional [ido aboot wrapper](evidence/WRAPPER.md) aligns the inner
+6.1 Image for the reviewed loader path. Its packaging checks run offline.
+Actual loader, RAM, secondary CPU and panel evidence is still required.
 
 ## Start here
 

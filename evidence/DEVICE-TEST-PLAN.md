@@ -32,15 +32,16 @@ UART routing and recovery access without Android. Resolve bias limits,
 TLMM/clock and thermal diagnostics in KERNEL-ADAPTATION.md before load.
 Do not use the test kernel as a general phone kernel.
 
-### K10, K11 and D02 before attempting a reference boot
+### K10, K11, K15 and D02 before attempting a reference boot
 
 Identify the installed loader version and compare the SHA-256 of its
 exact firmware file with [K12](STOCK-BOOT.md). A different loader needs
 a fresh review. For the [K14 path](ABOOT.md) stop before direct boot.
-The kernel offset 0x80000 conflicts with this Image. Require a reviewed
-loader or second stage demonstrating that the physical Image start minus
-text_offset is divisible by 0x200000. Editing header addresses alone
-cannot correct the reviewed path. Select exactly one proven DTB.
+The kernel offset 0x80000 conflicts with this Image. Review the
+[K15 wrapper](WRAPPER.md) for this loader. Confirm the SMEM RAM base
+independently. Record the physical wrapper entry and the inner Image
+entry after the branch. For every path the physical Image start minus
+text_offset must be divisible by 0x200000. Select one proven DTB.
 
 Capture the exact Linux 6.1 FDT after final bootloader fixups through
 the reviewed loader debug/export facility. Record boot MPIDR independently
@@ -48,16 +49,23 @@ from the loader trace. Neither the downstream live tree nor a decompiled
 and recompiled tree proves this handoff. Run from the package root.
 
 ```bash
+case "${IDO_PACKAGING:?set aboot-wrapper or reviewed-plain}" in
+  aboot-wrapper) extra=(--wrapper-address "${WRAPPER_PA:?measured outer entry}") ;;
+  reviewed-plain) extra=() ;;
+  *) exit 1 ;;
+esac
 python3 scripts/check-ido-handoff.py \
+  "${extra[@]}" \
   --boot-mpidr "${BOOT_MPIDR:?use measured MPIDR}" \
   --image "${ARM64_IMAGE:?standalone Image or Image.gz from this build}" \
-  --kernel-address "${IMAGE_PA:?physical start after decompression}" \
+  --kernel-address "${IMAGE_PA:?measured entry of the inner Linux Image}" \
   --fdt-address "${FDT_PA:?physical x0 at kernel entry}" \
   "${FINAL_FDT:?use loader export}"
 ```
 
-Use the same standalone kernel as the engineering boot image, excluding
-any appended DTB. Pass decimal or 0x-prefixed numbers. Verify Image and
+Use the standalone Linux build excluding the wrapper and appended DTB.
+For K15 verify WRAPPER_PA equals the measured SMEM base plus 0x80000.
+Pass decimal or 0x-prefixed numbers. Verify Image and
 ramdisk hashes, initrd start and exclusive end in /chosen against the
 loader log, including any decompressor scratch and staging areas. Never
 substitute BoardConfig tags, compressed load address or file size for
@@ -126,9 +134,11 @@ kernel/xiaomi/ido-mainline. Apply the same overlay and ordered patches
 there if the build consumes kernel sources or headers. Keep the 3.10
 tree intact. Verify which kernel the Lineage build actually embeds.
 Use only the single proven panel suffix in PANEL, excluding the prefix
-msm8939-xiaomi-ido- and extension. The prebuilt assumes appended DTB and
-a compatible second stage. If the loader requires a DT table or a different
-header, adapt its packaging before proceeding.
+msm8939-xiaomi-ido- and extension. Both paths assume a single appended
+DTB. Set IDO_PACKAGING explicitly in each shell. Use aboot-wrapper only
+with the K15 review and measured RAM_BASE. Reserve reviewed-plain for a
+loader already known to place this Image correctly. If a DT table or
+different header is required, stop and review the packaging first.
 
 ```bash
 cd "$A"
@@ -137,8 +147,16 @@ D="$K/dts/qcom/msm8939-xiaomi-ido-${PANEL:?prove the panel first}.dtb"
 test -f "$D"
 fdtget "$D" /soc@0/display-subsystem@1a00000/dsi@1a98000/panel@0 compatible
 mkdir -p device/xiaomi/ido/prebuilt
-cat "$K/Image.gz" "$D" >device/xiaomi/ido/prebuilt/ido-6.1-Image.gz-dtb
-sha256sum "$D" device/xiaomi/ido/prebuilt/ido-6.1-Image.gz-dtb
+PREBUILT=device/xiaomi/ido/prebuilt/ido-6.1-Image.gz-dtb
+case "${IDO_PACKAGING:?select reviewed path}" in
+  aboot-wrapper)
+    python3 "$P/scripts/pack-ido-aboot.py" --panel "$PANEL" \
+      --ram-base "${RAM_BASE:?require SMEM evidence}" --output "$PREBUILT" || exit 1 ;;
+  reviewed-plain)
+    (set -C; cat "$K/Image.gz" "$D" >"$PREBUILT") || exit 1 ;;
+  *) exit 1 ;;
+esac
+sha256sum "$D" "$PREBUILT"
 ```
 
 Resolve fstab and /dev/block/by-name paths, encryption and boot header,
@@ -171,6 +189,13 @@ O=$(get_build_var PRODUCT_OUT)
 test "$(stat -c %s "$O/boot.img")" -le 33554432
 unpack_bootimg --boot_img "$O/boot.img" --out "$OUT_DIR/ido-boot-check"
 cmp "$OUT_DIR/ido-boot-check/kernel" device/xiaomi/ido/prebuilt/ido-6.1-Image.gz-dtb
+case "${IDO_PACKAGING:?use the same packaging path as above}" in
+  aboot-wrapper)
+    python3 "$P/scripts/pack-ido-aboot.py" --panel "${PANEL:?}" \
+      --ram-base "${RAM_BASE:?}" --verify-boot "$O/boot.img" || exit 1 ;;
+  reviewed-plain) ;;
+  *) exit 1 ;;
+esac
 find "$O" -name '*target_files*.zip' -print
 ```
 
@@ -187,6 +212,18 @@ unzip -t "$OUT_DIR/ido-signed.zip"
 unzip -Z1 "$OUT_DIR/ido-signed-target.zip" | grep -Ei 'egl/|dri/|gralloc|composer|a420|mapper|allocator|vintf|ueventd'
 check_target_files_vintf "$OUT_DIR/ido-signed-target.zip"
 sha256sum "$OUT_DIR/ido-signed.zip"
+```
+
+For K15 repeat the boot check on the boot.img extracted from the final
+signed target files. Verify it is the one shipped by the OTA. Keep the
+same RAM_BASE, PANEL, kernel build and aboot version throughout.
+
+```bash
+if [[ ${IDO_PACKAGING:?} == aboot-wrapper ]]; then
+  unzip -p "$OUT_DIR/ido-signed-target.zip" IMAGES/boot.img >"$OUT_DIR/ido-signed-boot.img" || exit 1
+  python3 "$P/scripts/pack-ido-aboot.py" --panel "${PANEL:?}" \
+    --ram-base "${RAM_BASE:?}" --verify-boot "$OUT_DIR/ido-signed-boot.img" || exit 1
+fi
 ```
 
 Inspect the signed target and unpacked final images, including system/vendor

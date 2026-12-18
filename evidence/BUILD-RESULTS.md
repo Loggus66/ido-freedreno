@@ -22,6 +22,35 @@ with curl. Offline verification and a clean extraction using cached
 responses passed. A truncated loader range was rejected. Kernel and
 Android sources are unchanged from the preceding pass.
 
+## Optional stock loader wrapper at 7d6bca2 and 95aa312
+
+[Reproduction, source constraints and hashes](WRAPPER.md). Existing
+ido Linux 6.1 build, no kernel, bootloader or Android source changes.
+The K11 two-build run at 31a9313 is historical. The extended checker
+ran on the current build.
+
+```bash
+./scripts/check-inputs.sh
+python3 scripts/check-ido-stock.py
+python3 scripts/check-ido-aboot.py
+python3 scripts/test-ido-kernel.py
+python3 scripts/test-ido-wrapper.py
+python3 scripts/test-ido-handoff.py
+python3 scripts/test-ido-integration.py
+```
+
+All passed. K14 still reproduced the unwrapped conflict. K15 compared
+six payloads against the raw Image and their separate DTBs, verified
+both A64 branch encodings against GNU as and reproduced the same file
+on repeated packing. The v0 and payload tests rejected a wrong panel,
+wrong base residue, extra or truncated DTB, damaged gzip, invalid
+layout and oversized ramdisk. The handoff suite rejected a reservation
+inside the prefix and all six unmodified DTBs without fixups. Both
+prebuilt paths from DEVICE-TEST-PLAN.md reproduced the expected bytes
+in temporary directories with the BOE fixture. The clean Android patch
+and package selection tests passed in both modes. No real Android v0
+target image, signed image or phone was tested.
+
 ## A32 review and placement regression at 00bde26
 
 [Commands, offsets and hashes](ABOOT.md). Ran the following on the

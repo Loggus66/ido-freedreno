@@ -13,7 +13,10 @@ stock release. It conflicts with the zero text_offset of this 6.1 Image.
 For each candidate 5.4+ tree inspect its own Image header, effective size,
 alignment rules, FDT handling and secondary CPU protocol. Recheck the
 actual loader chain and addresses before reusing a packaging recipe.
-No 5.4 build or second stage was tested.
+[K15](WRAPPER.md) preserves the 6.1 Image behind an outer header.
+Its packer expects zero text_offset and flags 0xa. Do not apply it to
+an earlier Image with a different placement contract. No 5.4 build or
+second stage was tested.
 
 ## Directly verified 6.1 anchors
 

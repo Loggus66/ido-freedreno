@@ -244,3 +244,5 @@ out-of-RAM FDT and the splash boundary. The synthetic placements are
 test data only. K10 needs the exact loader-exported DTB, physical x0,
 decompressed kernel start, boot MPIDR and loader trace. Compare with
 [the device procedure](DEVICE-TEST-PLAN.md) before considering a boot.
+The [K15 extension](WRAPPER.md) checks both the wrapper range and the
+inner Image when given a measured wrapper address.

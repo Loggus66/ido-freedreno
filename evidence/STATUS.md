@@ -27,7 +27,9 @@ placement before testing. Physical tests are blocked.
 for one MIUI release. [K13 and K14](ABOOT.md) trace its conditional
 panel list, QCDT and appended paths. The reviewed ARM64 offset violates
 the current Image alignment requirement. Stop before direct boot.
-The device panel, installed firmware and final addresses remain unknown.
+[K15](WRAPPER.md) provides an optional branch to an aligned, unchanged
+Image. Offline packaging, synthetic Android v0 and memory coverage checks
+passed. The device panel, installed firmware and final addresses remain unknown.
 
 ## File policy
 

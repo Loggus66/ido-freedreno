@@ -170,3 +170,7 @@ setup.c:331–332 contains a warning. A protocol violation does not establish
 a crash. Require a reviewed compatible handoff, for example a separately
 validated second stage, before boot tests. Preserve the stock loader and
 3.10 rollback. K10 still requires the measured final state.
+
+[K15](WRAPPER.md) subsequently added an optional aligned packaging path.
+The unwrapped K14 regression remains intentional. Its success confirms
+the direct placement problem.
