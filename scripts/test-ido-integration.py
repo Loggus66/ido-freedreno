@@ -71,6 +71,7 @@ def make_records(tree, enabled, early=False):
 include {COMMON}/msm8916.mk
 include {IDO}/device.mk
 include {VENDOR}/ido-vendor.mk
+include {COMMON}/system_prop.mk
 include {COMMON}/system_prop_msm8939.mk
 include {IDO}/vendor_prop.mk
 $(info PKG $(PRODUCT_PACKAGES))
@@ -78,6 +79,7 @@ $(info FILE $(PRODUCT_COPY_FILES))
 $(info PROP $(PRODUCT_PROPERTY_OVERRIDES) $(PRODUCT_VENDOR_PROPERTIES))
 $(info BOARD $(TARGET_KERNEL_CONFIG) $(BOARD_GPU_DRIVERS) $(BOARD_SEPOLICY_DIRS) $(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS))
 $(info CMD $(BOARD_KERNEL_CMDLINE))
+$(info DEVICE $(TARGET_BOARD_PLATFORM) $(TARGET_USES_ION) $(DEVICE_MANIFEST_FILE) $(TARGET_INIT_VENDOR_LIB))
 $(info RECOVERY $(TARGET_RECOVERY_FSTAB))
 all: ; @:
 '''

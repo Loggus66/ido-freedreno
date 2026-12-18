@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Check Android 11 first-stage inputs and replay platform links on the host."""
 import argparse
-import csv
 import hashlib
 from pathlib import Path
 import runpy
 import subprocess as sp
 import sys
 import tempfile
+
+from ido_refs import pinned_files
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / 'work/k19'
@@ -16,24 +17,8 @@ if not __debug__:
 
 
 def references(fetch):
-    CACHE.mkdir(parents=True, exist_ok=True)
-    sources = {}
-    with (ROOT / 'manifests/BOOT-SOURCES.tsv').open() as manifest:
-        for row in csv.DictReader(manifest, delimiter='\t'):
-            path = CACHE / row['file']
-            missing = not path.exists()
-            if missing and not fetch:
-                sys.exit(f'{path} missing. Run with --fetch to cache pinned text files.')
-            data = sp.check_output(['curl', '-q', '-fsSL', '--proto', '=https',
-                                    '--max-time', '30', '--max-filesize', '300000',
-                                    row['url']]) if missing else path.read_bytes()
-            if hashlib.sha256(data).hexdigest() != row['sha256']:
-                sys.exit(f'SHA-256 mismatch for {path.name}')
-            if missing:
-                with path.open('xb') as f:
-                    f.write(data)
-            sources[path.name] = data.decode()
-    return sources
+    files = pinned_files(CACHE, ROOT / 'manifests/BOOT-SOURCES.tsv', fetch)
+    return {name: data.decode() for name, data in files.items()}
 
 
 def check_sources(src, tmp):
