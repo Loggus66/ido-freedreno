@@ -1,0 +1,50 @@
+Subject: [PATCH] arm64: qcom: wire up the Xiaomi ido display variants
+
+Register six explicit DTB targets and the panel driver supplied by
+linux-overlay. Use only one DTB per boot image because IDs overlap.
+
+---
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -708,6 +708,18 @@
+ 	  480x800 display controller used in panels such as Samsung LMS380KF01.
+ 	  This display is used in the Samsung Galaxy Ace 2 GT-I8160 (Codina).
+ 
++config DRM_PANEL_XIAOMI_IDO
++	tristate "Xiaomi Redmi 3 (ido) DSI panels"
++	depends on OF && DRM_MIPI_DSI && GPIOLIB
++	depends on BACKLIGHT_CLASS_DEVICE
++	depends on REGULATOR
++	help
++	  Driver for the six DSI display profiles shipped in the Xiaomi
++	  ido device tree. Select a single matching panel in the board DT.
++	  The driver sequences both bias regulators and the reset GPIO.
++	  It supports the PM8916 PWM and DCS brightness variants.
++	  If compiled as a module it will be called panel-xiaomi-ido.
++
+ config DRM_PANEL_XINPENG_XPP055C272
+ 	tristate "Xinpeng XPP055C272 panel driver"
+ 	depends on OF
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -72,4 +72,5 @@
+ obj-$(CONFIG_DRM_PANEL_TRULY_NT35597_WQXGA) += panel-truly-nt35597.o
+ obj-$(CONFIG_DRM_PANEL_VISIONOX_RM69299) += panel-visionox-rm69299.o
+ obj-$(CONFIG_DRM_PANEL_WIDECHIPS_WS2401) += panel-widechips-ws2401.o
++obj-$(CONFIG_DRM_PANEL_XIAOMI_IDO) += panel-xiaomi-ido.o
+ obj-$(CONFIG_DRM_PANEL_XINPENG_XPP055C272) += panel-xinpeng-xpp055c272.o
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -21,6 +21,12 @@
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8916-samsung-j5.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8916-samsung-serranove.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8916-wingtech-wt88047.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-xiaomi-ido-hx8394f-boe-720p.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-xiaomi-ido-ili9881c-tianma-720p.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-xiaomi-ido-nt35521s-ebbg-720p.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-xiaomi-ido-nt35596-1080p.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-xiaomi-ido-nt35596-1080p-skuk.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-xiaomi-ido-r63350-1080p.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8992-lg-bullhead-rev-10.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8992-lg-bullhead-rev-101.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8992-msft-lumia-octagon-talkman.dtb

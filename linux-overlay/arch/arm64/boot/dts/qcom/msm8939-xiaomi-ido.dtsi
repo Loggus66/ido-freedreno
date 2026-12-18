@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include "msm8939.dtsi"
+#include "pm8916.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	model = "Xiaomi Redmi 3 (ido)";
+	compatible = "xiaomi,ido", "qcom,msm8939";
+	qcom,msm-id = <239 0x30000>, <241 0x30000>, <263 0x30000>;
+	qcom,board-id = <0x1000b 11>, <0x2000b 11>;
+
+	aliases {
+		serial0 = &blsp_uart2;
+		mmc0 = &sdhc_1;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	reserved-memory {
+		reserved@83000000 {
+			reg = <0 0x83000000 0 0x02000000>;
+			no-map;
+		};
+
+		reserved@8be00000 {
+			reg = <0 0x8be00000 0 0x01f00000>;
+			no-map;
+		};
+
+		reserved@dfe00000 {
+			reg = <0 0xdfe00000 0 0x00200000>;
+			no-map;
+		};
+	};
+};
+
+&mpss_mem {
+	reg = <0 0x86800000 0 0x05600000>;
+	status = "okay";
+};
+
+&blsp_uart2 {
+	status = "okay";
+};
+
+&sdhc_1 {
+	vmmc-supply = <&pm8916_l8>;
+	vqmmc-supply = <&pm8916_l5>;
+	status = "okay";
+};
+
+&rpm_requests {
+	pm8916-regulators {
+		compatible = "qcom,rpm-pm8916-regulators";
+		vdd_l1_l2_l3-supply = <&pm8916_s3>;
+		vdd_l4_l5_l6-supply = <&pm8916_s4>;
+
+		pm8916_s3: s3 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1300000>;
+		};
+
+		pm8916_s4: s4 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <2100000>;
+		};
+
+		pm8916_l2: l2 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+			regulator-allow-set-load;
+		};
+
+		pm8916_l5: l5 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-always-on;
+		};
+
+		pm8916_l6: l6 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-allow-set-load;
+			/* Also powers the bias chip I2C interface. */
+			regulator-always-on;
+		};
+
+		pm8916_l8: l8 {
+			regulator-min-microvolt = <2850000>;
+			regulator-max-microvolt = <2900000>;
+		};
+
+		pm8916_l13: l13 {};
+
+		pm8916_l17: l17 {
+			regulator-min-microvolt = <2850000>;
+			regulator-max-microvolt = <2850000>;
+			regulator-always-on;
+			regulator-allow-set-load;
+		};
+	};
+};
+
+&tlmm {
+	bias_default: bias-default-state {
+		pins = "gpio97", "gpio98";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+		output-low;
+	};
+
+	reset_default: reset-default-state {
+		pins = "gpio25";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+};
+
+&blsp_i2c2 {
+	status = "okay";
+
+	regulator@3e {
+		compatible = "ti,tps65132";
+		reg = <0x3e>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&bias_default>;
+
+		vsp: outp {
+			regulator-name = "tps65132-pos";
+			regulator-min-microvolt = <5000000>;
+			regulator-max-microvolt = <5000000>;
+			regulator-enable-ramp-delay = <800>;
+			regulator-active-discharge = <1>;
+			enable-gpios = <&tlmm 97 GPIO_ACTIVE_HIGH>;
+		};
+
+		vsn: outn {
+			regulator-name = "tps65132-neg";
+			regulator-min-microvolt = <5000000>;
+			regulator-max-microvolt = <5000000>;
+			regulator-enable-ramp-delay = <800>;
+			regulator-active-discharge = <1>;
+			enable-gpios = <&tlmm 98 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+&gpu {
+	status = "okay";
+};
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi0_phy {
+	vddio-supply = <&pm8916_l6>;
+	status = "okay";
+};
+
+&mdss_dsi0 {
+	vdda-supply = <&pm8916_l2>;
+	vddio-supply = <&pm8916_l6>;
+	status = "okay";
+
+	panel: panel@0 {
+		reg = <0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&reset_default>;
+		reset-gpios = <&tlmm 25 GPIO_ACTIVE_LOW>;
+		vdd-supply = <&pm8916_l17>;
+		vddio-supply = <&pm8916_l6>;
+		vsp-supply = <&vsp>;
+		vsn-supply = <&vsn>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	remote-endpoint = <&panel_in>;
+};

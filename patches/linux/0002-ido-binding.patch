@@ -1,0 +1,18 @@
+Subject: [PATCH] dt-bindings: arm: qcom: add Xiaomi Redmi 3
+
+Document the ido compatible shared by the six display variants.
+
+---
+--- a/Documentation/devicetree/bindings/arm/qcom.yaml
++++ b/Documentation/devicetree/bindings/arm/qcom.yaml
+@@ -190,6 +190,10 @@
+           - const: qcom,msm8916
+ 
+       - items:
++          - const: xiaomi,ido
++          - const: qcom,msm8939
++
++      - items:
+           - enum:
+               - lg,bullhead
+               - microsoft,talkman
