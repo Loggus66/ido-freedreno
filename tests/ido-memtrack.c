@@ -28,12 +28,24 @@ FILE *__wrap_fopen(const char *path, const char *mode)
     assert(!strcmp(path, "/d/kgsl/proc/123/mem") && !strcmp(mode, "r"));
     opens++;
     if (missing) {
-        errno = ENOENT;
+        errno = missing;
         return NULL;
     }
     return fmemopen(rows, sizeof(rows) - 1, "r");
 }
 
+#ifdef IDO_MEMTRACK_CLIENT
+void set_kgsl_error(int error)
+{
+    missing = error;
+    opens = 0;
+}
+
+int kgsl_opens(void)
+{
+    return opens;
+}
+#else
 int main(void)
 {
     memtrack_module_t *module = &HAL_MODULE_INFO_SYM;
@@ -43,7 +55,7 @@ int main(void)
         size_t count = 0;
         struct memtrack_record records[2];
         opens = 0;
-        missing = 1;
+        missing = ENOENT;
         assert(module->getMemory(module, 123, types[i], NULL, &count) == 0);
         assert(count == 2 && opens == 0);
         assert(module->getMemory(module, 123, types[i], records, &count) == -ENOENT);
@@ -56,3 +68,4 @@ int main(void)
     }
     puts("Qualcomm memtrack GL and GRAPHICS: missing KGSL returned -ENOENT, parser controls OK");
 }
+#endif
