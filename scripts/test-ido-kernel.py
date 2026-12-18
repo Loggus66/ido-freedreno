@@ -23,8 +23,14 @@ for symbol in ('ido_probe', 'a4xx_gpu_init', 'msm_dsi_host_init', 'tps65132_prob
                'qcom_iommu_ctx_probe', 'qcom_iommu_device_probe', 'qcom_scm_probe',
                'msm8916_pinctrl_probe', 'lpg_probe', 'pwm_backlight_probe', 'mdp5_dev_probe',
                'dsi_dev_probe', 'dsi_phy_driver_probe', 'qup_i2c_probe', 'sdhci_msm_probe',
-               'msm_serial_probe', 'qfprom_probe', 'tsens_probe', 'tps65132_ido_enable'):
+               'msm_serial_probe', 'qfprom_probe', 'tsens_probe', 'tps65132_ido_enable',
+               'msm_serial_early_console_setup_dm', 'msm_uart_driver', 'vfat_fs_type',
+               'init_nls_cp437', 'init_nls_iso8859_1', 'zram_init', 'loop_init'):
     assert ' ' + symbol + '\n' in symbols, symbol
+for line in ('CONFIG_SERIAL_EARLYCON=y', 'CONFIG_EFI_PARTITION=y', 'CONFIG_MMC_BLOCK=y',
+             'CONFIG_FAT_DEFAULT_CODEPAGE=437', 'CONFIG_FAT_DEFAULT_IOCHARSET="iso8859-1"',
+             'CONFIG_ZRAM_DEF_COMP="lz4"', 'CONFIG_ZSMALLOC=y'):
+    assert line in config, line
 
 mdss = '/soc@0/display-subsystem@1a00000'
 mdp = mdss + '/display-controller@1a01000'
@@ -47,11 +53,31 @@ def check(profile):
         assert get(node, 'status', 's') == 'okay', node
     assert get('/', 'compatible', 's') == 'xiaomi,ido qcom,msm8939'
     assert get(gpu, 'compatible', 's').startswith('qcom,adreno-405.0 ')
-    assert get('/aliases', 'serial0', 's') == '/soc@0/serial@78b0000'
-    assert get('/aliases', 'mmc0', 's') == '/soc@0/mmc@7824900'
+    uart = get('/aliases', 'serial0', 's')
+    assert uart == '/soc@0/serial@78b0000'
+    assert get('/chosen', 'stdout-path', 's') == 'serial0:115200n8'
+    assert get(uart, 'compatible', 's') == 'qcom,msm-uartdm-v1.4 qcom,msm-uartdm'
+    assert get(uart, 'reg', 'x') == '78b0000 200'
+    pins = '/soc@0/pinctrl@1000000/'
+    uart_pins = pins + 'blsp-uart2-default-state'
+    assert get(uart, 'pinctrl-0') == get(uart_pins, 'phandle')
+    assert get(uart_pins, 'pins', 's') == 'gpio4 gpio5'
+    assert get(uart_pins, 'function', 's') == 'blsp_uart2'
+    # of_device_make_bus_id() uses the node basename without reg and
+    # the first translated address otherwise. Android depends on both.
+    mmc = get('/aliases', 'mmc0', 's')
+    assert mmc == '/soc@0/mmc@7824900'
+    assert 'reg' not in subprocess.check_output(['fdtget', '-p', dtb, '/soc@0'], text=True).split()
+    assert get('/soc@0', 'ranges', 'x') == '0 0 0 ffffffff'
+    assert get(mmc, 'reg', 'x') == '7824900 11c 7824000 800'
+    assert get(mmc, 'compatible', 's') == 'qcom,msm8916-sdhci qcom,sdhci-msm-v4'
+    assert get(mmc, 'bus-width') == '8' and get(mmc, 'non-removable') == ''
+    assert get(mmc, 'pinctrl-0') == get(pins + 'sdc1-default-state', 'phandle')
+    # A DT fstab would take precedence over the first-stage ramdisk file.
+    assert 'android' not in subprocess.check_output(['fdtget', '-l', dtb, '/firmware'], text=True).split()
     rpm = '/smd/rpm/rpm-requests/pm8916-regulators/'
     for supply, rail in [('vmmc', 'l8'), ('vqmmc', 'l5')]:
-        assert get('/soc@0/mmc@7824900', supply + '-supply') == get(rpm + rail, 'phandle')
+        assert get(mmc, supply + '-supply') == get(rpm + rail, 'phandle')
     for cluster in range(2):
         for core in range(4):
             addr = cluster * 256 + core
