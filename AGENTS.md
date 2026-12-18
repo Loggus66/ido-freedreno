@@ -122,6 +122,11 @@ Each patch directory needs an application command and baseline commit in its evi
 
 ## Git delivery
 
+Write each commit so a later maintainer can recover the decision from
+`git log`. Use a scoped subject describing the change. In the body explain
+the problem, why this approach fits the constraints, checks performed
+and remaining limits. Keep host results separate from device acceptance.
+
 Follow `docs/GIT-HANDOFF.md`. The owner should publish the initial bootstrap baseline and provide repository-scoped write access before you start. Work on `freedreno-6.1`, use a repository-local agent identity, and make logical reviewed commits. Push that branch with `git push -u origin freedreno-6.1`; do not push directly to `master`, force-push, rewrite the baseline, or create tags/releases without explicit owner authorization.
 
 Never commit credentials or generated tools/work/output trees. If a baseline or write-capable remote is missing, continue the authorized source work, preserve local commits, and report the delivery blocker rather than claiming a push. Final reporting must include the branch, final SHA, commit range, worktree state, tests, and remaining untested behavior.
