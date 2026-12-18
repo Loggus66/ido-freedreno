@@ -47,6 +47,12 @@ The production roadmap remains source-first on the working downstream 3.10 syste
 - Preserve all downstream panel selections and power sequences until their selection contract is proven. Do not choose a panel merely from its resolution or assume the user's SKU uses a particular panel.
 - Keep the existing downstream stack available as a rollback in integration patches. Do not delete production blobs in this bootstrap repository.
 - Do not commit downloaded archives, extracted kernels/toolchains, build outputs, Ghidra databases, core dumps, or generated host executables. Keep tests and reproducible evidence, not bulky artifacts.
+- At each checkpoint remove only your own confirmed disposable files after
+  recording the results. Prefer temporary directories with automatic cleanup
+  under ignored work/. Preserve useful caches, active builds and user files.
+  Never run a blanket clean. Stage exact paths and run
+  `python3 scripts/check-staged.py` plus manual index review before committing.
+  Check the full delivery with `python3 scripts/check-staged.py --base origin/master`.
 
 ## Read first
 

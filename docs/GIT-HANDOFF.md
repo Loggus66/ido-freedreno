@@ -65,6 +65,15 @@ If the checkout was delivered by another mechanism, verify that `origin` identif
 - Keep the owner's baseline commit unchanged. Make small, logical commits for source, tests, and accompanying documentation after the relevant checks pass.
 - Give each commit a scoped subject and a body explaining what motivated the change, why this implementation was chosen, what was tested and what remains unverified. Keep the reasoning understandable without the chat.
 - Stage exact intended paths. Review `git status --short`, `git diff --check`, `git diff --cached --check`, and `git diff --cached --stat` before committing.
+- Run `python3 scripts/check-staged.py` before each commit. It reads the index
+  and flags binary diffs, protected paths, ignored files and common scratch
+  names. Review the text too. A temporary text file can have a source name.
+  Before delivery check the cumulative index against the published baseline
+  with `python3 scripts/check-staged.py --base origin/master` and review the
+  individual commits for files added and later removed.
+- After each stage remove known disposable files from that run. Use scoped
+  temporary directories under ignored work/ for fixtures. Retain needed
+  caches, evidence and build results locally. Avoid blanket cleanup commands.
 - Preserve reusable test sources and evidence. Do not commit ignored downloads, extracted kernels/toolchains, Mesa/kernel build outputs, host executables, Ghidra projects, debugger scratch, core dumps, credentials, or local configuration.
 - Do not amend published commits, rewrite the owner's history, force-push, push tags/releases, or push directly to `master` unless the owner explicitly requests that exact operation.
 - Keep each pushed branch buildable/reviewable. A commit is not proof of hardware acceptance; preserve the verification boundaries in `evidence/`.
