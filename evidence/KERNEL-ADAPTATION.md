@@ -33,19 +33,20 @@ The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-pho
   Use the 19.2 MHz board reference for GCC/PLLs, and explicit bus/bus_a
   RPM clocks for BIMC, PCNOC, SNOC and SNOC-MM as required by icc-rpm.c.
   Check votes, idle gating, GPU OPP voltages and MDP bandwidth live.
-- Kept qcom,mdss-dsi-ctrl with phy-names dsi. The driver parses phys
+- Use qcom,msm8916-dsi-ctrl with fallback qcom,mdss-dsi-ctrl and phy-names dsi. The driver parses phys
   directly. The 6.1 msm8916_dsi_cfg in drm/msm/dsi/dsi_cfg.c expects
   mdp_core, iface, bus and vdda/vddio in addition to the link clocks.
-  The generic dsi-controller-main.yaml expects a byte_intf clock,
+  Before 0004 the generic dsi-controller-main.yaml expected a byte_intf clock,
   different order, four lanes and per-controller OPP/power properties.
-  Review a SoC-specific binding extension against physical hardware.
+  Patch 0004 adds a legacy branch. Verify the actual host revision.
   Do not invent a clock or a fourth lane for NT35521S. Check DSI0 PLL,
   LP11, PHY timing arithmetic, porch power-stop flags and full reset.
 - 6.1 tsens-v0_1.c calibrate_8939() reads one calib array through word
   22. Use QFPROM offset 0xa0 (base0), 0x5c bytes, placing word 12 at
   the upstream mode field 0xd0. The supplied msm8939-v3.0.dtsi overrides
   nine sensors with ten (IDs 0–3 and 5–10), matching data_8939. Added
-  polling-delay and enabled TSENS/devfreq thermal. Sensor 10 has no
+  polling-delay and enabled TSENS/devfreq thermal. A4xx lacks gpu_busy,
+  so this does not register GPU cooling. See [limits](STAGE1.md). Sensor 10 has no
   dedicated zone here. Calibration, trips, cooling and RPM limits require
   validation before load. CPU frequency scaling is off. SAW support and
   CPU power domains remain unresolved. Keep stock protection until proven.
@@ -55,9 +56,9 @@ The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-pho
   the six vendor command sets. The new driver uses DRM panel callbacks,
   ordered regulator enables, reset and typed DSI packets. It serializes
   DCS brightness with power transitions. Verify TPS65132 VIN, current
-  limits (downstream 200/40 mA settings are not implemented by the generic
-  6.1 regulator), rail waveforms and PMIC PWM routing first. A blank
-  interval during reset is expected. No splash framebuffer is assumed.
+  limits (0003 requests phone mode), rail waveforms and PMIC PWM routing
+  first. A blank interval during reset is expected. No splash framebuffer
+  is assumed.
 - New ido_freedreno_defconfig builds the focused path in-kernel. Linux
   0001 registers the panel and DTBs, 0002 adds the board compatible.
   See [diagnostics and commands](BUILD-RESULTS.md). GPIO/PMIC, CPU,
@@ -74,6 +75,9 @@ The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-pho
 | Linux 0001 and defconfig | Rebase on target Kconfig and Makefiles. Compare olddefconfig, binder devices/binderfs, DMA-BUF heaps, sync_file, command line, firmware and boot image rules. Check actual vmlinux symbols. |
 | Linux 0002, SoC and board | Rework binding paths and phandle indices against target headers. Check GCC, A53 PLL/APCS, RPM SMD, RPMPD, interconnect and pinctrl matches. Backport missing providers and their binding headers as reviewable units. Recalculate carveouts, CPU release, TSENS calibration and thermal domains. |
 | MDP5, DSI and A405 | Check the revision table, 28 nm PHY operations, PLL parents, IOMMU context banks and secure initialization. Review OPP votes, GEM_INFO UAPI, PRIME, format/modifier advertisement, atomic IN_FENCE_FD and OUT_FENCE_PTR and request_firmware search order. |
+| Linux 0003 | Recheck TPS65132 descriptor layout, devm_regulator_get_enable and fwnode GPIO helpers on the target. Preserve deferred probe and unwind, two fixed rails, phone mode, pull-downs and ENN-before-ENP delay. Verify I2C timing electrically. |
+| Linux 0004–0005 and YAML overlays | Review each target schema or text binding. Preserve legacy DSI clocks and real lane count. Audit PMIC child nodes, SAW, SMD, SNOC and qcom_iommu matches in code. The schemas alone cannot add provider support. |
+| A405 and TSENS limits | Audit gpu_busy, devfreq cooling registration, OPP selection, trip handling, calibration and emergency poweroff semantics before any target load. |
 | Panel | Compare drm_panel_init signature, get_modes connector parameter, panel registration return value, MIPI DSI remove/shutdown callbacks, dev_err_probe, backlight helper and bridge prepare order. Preserve packets, reset timing and discharge order through API changes. Validate PWM and TPS65132 enable GPIO semantics. |
 | Userspace | Retest the Mesa DRM transport, gralloc export/import across ABIs, client composition and release fences. Repeat policy, firmware and VINTF checks for each kernel. |
 

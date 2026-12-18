@@ -27,6 +27,9 @@ MSM8939 GCC/RPM domains, two MDP memory paths, apps IOMMU context 4 and
 GPU contexts 1/2. It explicitly reuses qcom,msm8916-pinctrl. Linux 6.1
 already has that driver. Its msm8916.dtsi instead has four CPUs and A306.
 
+For the Linux 6.1 electrical assumptions, ideal PLL rates, protections
+and remaining measurements see [the kernel review](STAGE1.md).
+
 ## Selection and sequencing
 
 Downstream drivers/video/msm/mdss/mdss_mdp.c parses mdss_mdp.panel.

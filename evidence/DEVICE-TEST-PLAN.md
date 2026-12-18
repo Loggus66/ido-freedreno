@@ -30,6 +30,31 @@ UART routing and recovery access without Android. Resolve bias limits,
 TLMM/clock and thermal diagnostics in KERNEL-ADAPTATION.md before load.
 Do not use the test kernel as a general phone kernel.
 
+### K10 and D02 before attempting a reference boot
+
+Capture the exact Linux 6.1 FDT after final bootloader fixups through
+the reviewed loader debug/export facility. Record boot MPIDR independently
+from the loader trace. Neither the downstream live tree nor a decompiled
+and recompiled tree proves this handoff. Run from the package root.
+
+```bash
+python3 scripts/check-ido-handoff.py --boot-mpidr "${BOOT_MPIDR:?use measured MPIDR}" "${FINAL_FDT:?use loader export}"
+```
+
+The checker assumes 0x100 if omitted. Stop on any error or missing trace.
+Verify RAM sizes against the real SKU, dynamic allocations, splash, TZ,
+modem, kernel, initrd and DTB placement. Check the reserved spin code,
+zeroed and aligned 64-bit release slots and little-endian wait protocol
+in the loader. Shared slots require a verified secondary holding pen.
+Changed maps or CPU methods require a fresh review.
+
+Review [engineering limits](STAGE1.md) with instrumentation before load.
+Measure GPIO97/98, reset, bias polarity and delay, PWM and DSI clocks.
+Check TSENS against independent readings, RPM and ICC votes and actual
+GPU clock. Establish independent current and temperature cutoff. The
+provisional 80 °C shutdown and 5 s emergency fallback can lose data.
+Use disposable storage. Keep the 220 MHz GPU ceiling until reviewed.
+
 ## 2. Prepare a separate integration tree
 
 Run [the offline recipe](BUILD-RESULTS.md) first. Set P to the absolute

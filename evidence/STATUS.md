@@ -5,6 +5,10 @@ The deliverable is an offline reference for integration. There is no
 flashable image or evidence of phone operation. Preserve the downstream
 3.10 production stack and proceed through separately reviewed 5.4+ stages.
 
+See [the task register](CHECKLIST.md) for individual checks. The current
+[Linux pass](STAGE1.md) has 102 remaining DTB diagnostics. All raw DTBs
+need RAM and spin-table fixups. Physical tests are blocked.
+
 | Area | State | Evidence and remaining gate |
 |---|---|---|
 | Input and ABI inventory | completed | 11,803 SHA-256 entries, 55 graphics artifacts, ELF and downstream DTB checks. See [inventory](INVENTORY.md). |

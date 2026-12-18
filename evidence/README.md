@@ -1,5 +1,8 @@
 # Evidence expectations
 
+Start with [NEXT](NEXT.md) and [CHECKLIST](CHECKLIST.md). The latest
+[decision log](JOURNAL.md) points to the [6.1 checks](STAGE1.md).
+
 Use this directory for concise, reviewable conclusions rather than generated binaries or unbounded logs.
 
 `BOOTSTRAP-VALIDATION.md` records the preparing agent's package checks. `rea-elf-dependencies.json` and `rea-rizin-info.json` are small canonical REA results for the supplied AArch64 `libGLESv2_adreno.so`, retained as examples of artifact identity, dependency/command observations, coverage, and limitation reporting.

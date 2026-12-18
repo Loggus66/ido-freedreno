@@ -1,5 +1,30 @@
 # Agent instructions: ido Freedreno and mainline display
 
+## Resume protocol
+
+Run `python3 scripts/resume.py` from the repository root. Read its
+NEXT.md and checklist output, then the latest entry in
+`evidence/JOURNAL.md`. Reconcile them with the current user request,
+`git status -sb` and `git log -6 --oneline`. The user request controls scope.
+Keep NEXT short. At each checkpoint update the current scope, exact next
+action, open blockers and last tested revision. Append decisions, failures,
+fixes and evidence references to JOURNAL. Never claim a target or physical
+pass based on host tests. Record which source version each test covered.
+Save reproducible changes outside ignored work trees before switching tasks.
+
+Keep `evidence/CHECKLIST.md` as the single task register. Preserve IDs,
+including blocked and untested items. Give each row one of HOST, PARTIAL,
+BLOCKED, UNTESTED or PLAN, an outcome or closing condition, and a working
+evidence link. Use HOST only for a named offline check. Keep one full Git
+SHA in backticks above the table for the last reviewed source and test
+snapshot. Commit code and tests before updating this SHA. For unchanged
+areas preserve the earlier test revision. If an affected check is stale,
+reopen the row before advancing the snapshot. Never advance it just to
+clear a warning. A separate documentation commit avoids a self-reference.
+Run `python3 scripts/resume.py --json` to validate the register. A zero
+exit validates the checkpoint structure and Git comparison only. Ignored
+builds, external tools and actual test outcomes require separate checks.
+
 ## Mission
 
 Develop an open-source Freedreno/Mesa and mainline MSM DRM/KMS display stack for Xiaomi Redmi 3 `ido`. The Android build platform is `msm8916`; the supplied board DTS identifies the actual SoC as **MSM8939 v3.0** and the GPU as Adreno 405/A4xx. Work independently: there is no phone, ADB, recovery, original agent, or live debugging channel available to you.

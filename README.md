@@ -4,6 +4,13 @@ Standalone work package for developing a Freedreno/Mesa and mainline MSM DRM/KMS
 
 The package contains source references, the actual retained graphics binaries and A420 firmware, a built downstream kernel/DTB payload, reproducible tool/source downloads, and implementation instructions. It does **not** contain a finished Freedreno port or runtime evidence.
 
+## Resume work
+
+Run `python3 scripts/resume.py` for the [checklist](evidence/CHECKLIST.md)
+and [current checkpoint](evidence/NEXT.md). Use `--json` for automation.
+Read [the decision log](evidence/JOURNAL.md). Historical build results refer
+to the source revision named in each record.
+
 ## Reference branch
 
 See [status](evidence/STATUS.md), [offline reproduction](evidence/BUILD-RESULTS.md),

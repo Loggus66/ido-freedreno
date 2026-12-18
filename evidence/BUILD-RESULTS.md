@@ -6,6 +6,13 @@ Fetched Linux 6.1 (archive SHA-256 2ca1f17051a430f6fed1196e4952717507171acfd97d9
 minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and drm_hwcomposer
 e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
 
+## Latest Linux pass
+
+See [STAGE1](STAGE1.md) for f55d111 and 3f170d0. Clean build and
+host checks passed, 12 binding documents passed, full DTB validation
+exited 1 with 102 diagnostics. The loader check rejected all six raw
+DTBs. The historical Linux hashes below are obsolete for this tree.
+
 ## Unmodified baselines
 
 - DEFCONFIG=defconfig JOBS=4 ./scripts/build-kernel.sh passed for Image.gz and the baseline DTBs before applying changes.
@@ -35,6 +42,7 @@ patch --batch --fuzz=0 -p1 -d work/mesa3d <patches/mesa/0001-modern-host.patch
 python3 scripts/ido-panels.py --check
 ./scripts/build-kernel.sh
 python3 scripts/test-ido-kernel.py
+python3 scripts/test-ido-handoff.py
 make -C work/linux O="$PWD/out/kernel" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
     -j4 W=1 drivers/gpu/drm/panel/panel-xiaomi-ido.o
 ./scripts/build-mesa-host.sh
@@ -43,6 +51,8 @@ python3 scripts/check-graphics-elf.py
 python3 scripts/test-ido-integration.py
 ./scripts/check-inputs.sh
 ```
+
+## Historical results at 8d4aa87
 
 - Linux patches 0001 (Kconfig, Makefiles) and 0002 (board binding)
   applied with zero fuzz. Repeated from a fresh extraction using
@@ -81,7 +91,7 @@ python3 scripts/test-ido-integration.py
 - scripts/check-inputs.sh passed on 11,803 entries. The ELF checker
   verified 55 hashes and 53 DT_NEEDED lists. No ARM binaries executed.
 
-## Kernel diagnostics
+## Kernel diagnostics at 8d4aa87
 
 Run `work/linux/scripts/checkpatch.pl --root work/linux --no-tree --no-signoff`
 on each patch, adding `-f` for each kernel overlay file. Both patches,
@@ -111,7 +121,7 @@ SMD regulators, PM8916, USB and the DSI controller. The validator also
 warned about unrelated old and duplicate schemas. See the adaptation
 record for why modern DSI properties cannot simply be substituted.
 
-## Local build identifiers
+## Local build identifiers at 8d4aa87
 
 SHA-256 of the canonical out/kernel/arch/arm64/boot artifacts from this
 run. Kernel timestamps, build path and build counters can change Image.gz
