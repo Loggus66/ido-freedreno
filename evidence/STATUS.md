@@ -24,7 +24,10 @@ placement before testing. Physical tests are blocked.
 | Blob deletion | blocked | Runtime acceptance and separate dependent-component audit required. No inputs removed. |
 
 [K12](STOCK-BOOT.md) identified a stock ido aboot and matching boot.img
-for one MIUI release. Selection logic and final loader addresses remain unknown.
+for one MIUI release. [K13 and K14](ABOOT.md) trace its conditional
+panel list, QCDT and appended paths. The reviewed ARM64 offset violates
+the current Image alignment requirement. Stop before direct boot.
+The device panel, installed firmware and final addresses remain unknown.
 
 ## File policy
 

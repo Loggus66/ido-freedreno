@@ -60,7 +60,8 @@ vendor key was used. SHA-256 pins record this observation.
   paths are reachable on this unit.
 - Compared to inputs/images/ido-Image.gz-dtb, SHA-256
   `dd0688a6c45d842e64d1b73903750521d9b4f7c008816505e80b7338f3344893`,
-  the selected stock FDT contains all six named panels. All off command
+  the selected stock FDT contains all six named panels plus OTM1285A
+  Tianma. K12 compared only the six shared profiles. All six off command
   streams and five on streams match. On HX8394F BOE the delay after
   DCS 0x29 is 20 ms stock versus 10 ms in the supplied image. No runtime
   changes made. Investigate before changing the BOE profile.
@@ -74,11 +75,8 @@ vendor key was used. SHA-256 pins record this observation.
 | nt35521s_ebbg_720p_video | 0x54ac0 |
 | ili9881c_tianma_720p_video | 0x549f0 |
 
-## Limits and next step
+## Follow-up
 
-This is one release. Device firmware version and active panel remain
-unknown. Trace the references to the panel argument and QCDT versus
-appended DTB selection in aboot, checking candidate branches against
-ARM/Thumb disassembly. Confirm final address handling separately. No
-hardware, boot compatibility, CPU release, panel selection or flashing
-claim follows from the static file checks.
+[K13 and K14](ABOOT.md) trace the conditional panel path, DT selection
+and ARM64 placement. The installed version, actual panel, final x0 and
+CPU release remain unknown. No boot or device testing was performed.

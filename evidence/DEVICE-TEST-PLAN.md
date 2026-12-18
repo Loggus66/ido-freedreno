@@ -23,7 +23,9 @@ If the FDT is unavailable, obtain a permitted live /proc/device-tree
 snapshot and use dtc -I fs. Compare the selected controller name with
 `python3 scripts/ido-panels.py`, LK output, stock driver logs and physical
 panel identification. The preferred phandle alone cannot resolve the SKU.
-Stop on disagreement. Record the exact variant, board ID, memory map,
+Stop on disagreement or an OTM1285A result. That stock profile is
+absent from the supplied downstream tree and the six 6.1 variants.
+Record the exact variant, board ID, memory map,
 firmware carveouts and actual reset/rail/PWM waveforms. The reference
 bootloader must fix memory and spin-table release addresses. Confirm
 UART routing and recovery access without Android. Resolve bias limits,
@@ -31,6 +33,14 @@ TLMM/clock and thermal diagnostics in KERNEL-ADAPTATION.md before load.
 Do not use the test kernel as a general phone kernel.
 
 ### K10, K11 and D02 before attempting a reference boot
+
+Identify the installed loader version and compare the SHA-256 of its
+exact firmware file with [K12](STOCK-BOOT.md). A different loader needs
+a fresh review. For the [K14 path](ABOOT.md) stop before direct boot.
+The kernel offset 0x80000 conflicts with this Image. Require a reviewed
+loader or second stage demonstrating that the physical Image start minus
+text_offset is divisible by 0x200000. Editing header addresses alone
+cannot correct the reviewed path. Select exactly one proven DTB.
 
 Capture the exact Linux 6.1 FDT after final bootloader fixups through
 the reviewed loader debug/export facility. Record boot MPIDR independently

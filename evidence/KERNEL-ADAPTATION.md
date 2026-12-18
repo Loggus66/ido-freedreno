@@ -6,6 +6,15 @@ The 6.1 reference cross-build is complete. The 5.4+ section is a reviewed adapta
 
 The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-phone upgrade without the other board/peripheral ports and full integration acceptance.
 
+## Loader placement across versions
+
+[K14](ABOOT.md) found an ARM64 destination of RAM base + 0x80000 in one
+stock release. It conflicts with the zero text_offset of this 6.1 Image.
+For each candidate 5.4+ tree inspect its own Image header, effective size,
+alignment rules, FDT handling and secondary CPU protocol. Recheck the
+actual loader chain and addresses before reusing a packaging recipe.
+No 5.4 build or second stage was tested.
+
 ## Directly verified 6.1 anchors
 
 - `work/linux/Makefile`: `VERSION = 6`, `PATCHLEVEL = 1`, `SUBLEVEL = 0`.

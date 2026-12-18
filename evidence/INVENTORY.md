@@ -38,7 +38,10 @@ reads qcom,dsi-pref-prim-pan (R63350). The four sub references name EBBG
 NT35596, BOE, EBBG NT35521S and Tianma ILI9881C. SKUK is also present.
 No matching sub-property reader was found in the supplied drivers.
 [Stock aboot](STOCK-BOOT.md) is available separately for one MIUI build.
-Its selection logic is still unresolved. Capture /proc/cmdline and live DT on
+The [conditional auto list](ABOOT.md) for type/subtype 11/11 contains
+OTM1285A Tianma and omits NT35596 SKUK. Its stock tree contains both.
+The six profiles above come from the supplied image. No OTM profile
+has been ported. Capture /proc/cmdline and live DT on
 the known-good system before choosing a variant. Never concatenate six DTBs
 with identical board IDs and rely on ordering. No automatic fallback on 6.1.
 

@@ -233,7 +233,9 @@ Image starts at the base, its extent is [0x80000000, 0x80bd0000).
 An FDT at 0x80000100 would overlap. A ramdisk at 0x82000000 would have
 16 MiB before the splash reservation begins. These are **conditional**
 results. Neither Make literals nor the stock boot header identify final
-physical addresses after possible loader relocation.
+physical addresses after possible loader relocation. [K14](ABOOT.md)
+subsequently identified a stock ARM64 branch that overrides both
+addresses and produces a separate Image alignment problem.
 
 scripts/test-ido-handoff.py exercised both Image and Image.gz, the tags
 collision, a collision beyond the file but within image_size, bad

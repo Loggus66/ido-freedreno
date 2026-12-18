@@ -22,6 +22,27 @@ with curl. Offline verification and a clean extraction using cached
 responses passed. A truncated loader range was rejected. Kernel and
 Android sources are unchanged from the preceding pass.
 
+## A32 review and placement regression at 00bde26
+
+[Commands, offsets and hashes](ABOOT.md). Ran the following on the
+existing Linux 6.1 build. No kernel or Android source changed.
+
+```bash
+./scripts/check-inputs.sh
+python3 scripts/check-ido-stock.py
+python3 scripts/check-ido-aboot.py
+python3 scripts/test-ido-handoff.py
+```
+
+All passed offline. The new check succeeds when it reproduces the
+placement conflict. Capstone 5.0.7 decoded six handlers and descriptors.
+LLVM confirmed the three indexed jumps and the address and DT branches.
+Six individual gzip boundaries passed. The handoff suite rejected all
+six raw DTBs and the synthetic misaligned Image case as expected.
+Spot checks rejected a truncated loader and indices −1 and 6.
+`rea doctor --provider ghidra --json` reported missing_analysis_engine.
+No Ghidra installation or target execution was needed.
+
 ## Unmodified baselines
 
 - DEFCONFIG=defconfig JOBS=4 ./scripts/build-kernel.sh passed for Image.gz and the baseline DTBs before applying changes.
