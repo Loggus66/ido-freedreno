@@ -1,0 +1,211 @@
+# Integration and physical acceptance for ido
+
+For the owner of the full LineageOS 18.1 checkout and the phone. No steps
+involving a phone or full Android build were performed here. Preserve a
+verified signed downstream OTA, matching recovery, data backup, partition
+map and boot logs. Rehearse restoring that OTA first. Production work stays
+on 3.10 until staged 5.4+ migration gates are met. The following 6.1
+branch is a separate engineering reference.
+
+## 1. Identify the unit on the working system
+
+```bash
+adb shell 'getprop ro.product.device; getprop ro.boot.bootdevice; cat /proc/cmdline'
+adb shell 'cat /sys/class/graphics/fb0/{msm_fb_panel_info,modes} 2>/dev/null'
+adb shell 'ls -l /dev/block/bootdevice/by-name; cat /proc/iomem'
+adb shell 'dmesg | grep -iE "mdss|panel|dsi|splash|tps65132|kgsl|reserved"'
+adb exec-out cat /sys/firmware/fdt >ido-live.dtb
+dtc -I dtb -O dts ido-live.dtb >ido-live.dts
+grep -E 'mdss_mdp.panel|pref-prim-pan|panel-name|msm-id|board-id|reserved-memory' ido-live.dts
+```
+
+If the FDT is unavailable, obtain a permitted live /proc/device-tree
+snapshot and use dtc -I fs. Compare the selected controller name with
+`python3 scripts/ido-panels.py`, LK output, stock driver logs and physical
+panel identification. The preferred phandle alone cannot resolve the SKU.
+Stop on disagreement. Record the exact variant, board ID, memory map,
+firmware carveouts and actual reset/rail/PWM waveforms. The reference
+bootloader must fix memory and spin-table release addresses. Confirm
+UART routing and recovery access without Android. Resolve bias limits,
+TLMM/clock and thermal diagnostics in KERNEL-ADAPTATION.md before load.
+Do not use the test kernel as a general phone kernel.
+
+## 2. Prepare a separate integration tree
+
+Run [the offline recipe](BUILD-RESULTS.md) first. Set P to the absolute
+path of this package, A to an existing matching full checkout. Use a
+clean engineering branch in each participating Android project. Verify
+the pins with git rev-parse HEAD and compare the actual touched files.
+The AOSP patch baseline includes local changes in the snapshot.
+
+| Project | Baseline |
+|---|---|
+| device/xiaomi/ido | 963df5b700aeaa83a1d62b033d853ab3c80bf8d7 plus snapshot |
+| device/cyanogen/msm8916-common | 0cdbcb929c9f8dbc8e0c583e13e2bf731f37ca9b |
+| vendor/xiaomi/ido | 140d91179242bf16689513df96d7ce98ae6f46f3 plus snapshot |
+| external/mesa3d | 4bc5ec21cffcb1686f1414950df63a087edff36d |
+| external/libdrm | 9d5089ee87931edcf5ba01949e0a11cf1a52b471 |
+| external/minigbm | aa65a6a67cd41390d4e8a0f87e20d3191db2994d |
+| external/drm_hwcomposer | e6aedbde1d66fb03c078726fcb8eda55983bdb75 |
+
+```bash
+cd "$A"
+# Only for pristine device/vendor commits. Skip if the files already match.
+patch --dry-run --batch --fuzz=0 -p1 <"$P/manifests/SNAPSHOT-CHANGES.patch"
+patch --batch --fuzz=0 -p1 <"$P/manifests/SNAPSHOT-CHANGES.patch"
+```
+
+Do not repeat a partial snapshot application. Reconcile any differences
+before proceeding. Run the following in Bash with the same variables.
+
+```bash
+set -e
+cd "$A"
+for file in $(sed -n 's|^--- a/||p' "$P/patches/aosp/0001-ido-graphics.patch"); do
+    case "$file" in
+      vendor/*) cmp "$file" "$P/inputs/$file" ;;
+      *) cmp "$file" "$P/inputs/lineageos/$file" ;;
+    esac
+done
+patch --batch --fuzz=0 -p1 -d external/mesa3d <"$P/patches/mesa/0001-modern-host.patch"
+patch --batch --fuzz=0 -p1 -d external/minigbm <"$P/patches/minigbm/0001-ido-linear.patch"
+patch --batch --fuzz=0 -p1 -d external/drm_hwcomposer <"$P/patches/drm_hwcomposer/0001-ido-linear.patch"
+cp -a "$P/android-overlay/device/." device/
+patch --batch --fuzz=0 -p1 <"$P/patches/aosp/0001-ido-graphics.patch"
+```
+
+For the 6.1 experiment use a clean Linux 6.1.0 tree at
+kernel/xiaomi/ido-mainline. Apply the same overlay and ordered patches
+there if the build consumes kernel sources or headers. Keep the 3.10
+tree intact. Verify which kernel the Lineage build actually embeds.
+Use only the single proven panel suffix in PANEL, excluding the prefix
+msm8939-xiaomi-ido- and extension. The prebuilt assumes appended DTB and
+a compatible second stage. If the loader requires a DT table or a different
+header, adapt its packaging before proceeding.
+
+```bash
+cd "$A"
+K="$P/out/kernel/arch/arm64/boot"
+D="$K/dts/qcom/msm8939-xiaomi-ido-${PANEL:?prove the panel first}.dtb"
+test -f "$D"
+fdtget "$D" /soc@0/display-subsystem@1a00000/dsi@1a98000/panel@0 compatible
+mkdir -p device/xiaomi/ido/prebuilt
+cat "$K/Image.gz" "$D" >device/xiaomi/ido/prebuilt/ido-6.1-Image.gz-dtb
+sha256sum "$D" device/xiaomi/ido/prebuilt/ido-6.1-Image.gz-dtb
+```
+
+Resolve fstab and /dev/block/by-name paths, encryption and boot header,
+the provisional 7824900.mmc bootdevice, UART, Android kernel requirements,
+USB gadget/debug access and product-specific drivers first. The focused
+defconfig omits USB gadget and CPU frequency scaling. Review inherited
+KGSL/fb0 and postprocessing services, sepolicy, vendor_board settings and
+other package sources absent from this snapshot. Resolve stale init writes
+and accidental blob dependencies in the full tree. Do not mask missing
+libraries using ALLOW_MISSING_DEPENDENCIES.
+
+## 3. Build and inspect before installation
+
+Use a fresh shell and isolated output directory per selection. The example
+assumes lineage_ido-userdebug. Export the flag before lunch and check it
+survives product evaluation and Soong environment filtering.
+
+```bash
+cd "$A"
+export OUT_DIR="$A/out-ido-freedreno" IDO_FREEDRENO=true
+source build/envsetup.sh
+lunch lineage_ido-userdebug
+get_build_var BOARD_GPU_DRIVERS
+get_build_var TARGET_PREBUILT_KERNEL
+m -j4 libGLES_mesa gallium_dri gralloc.ido hwcomposer.ido \
+  android.hardware.graphics.allocator@2.0-impl android.hardware.graphics.allocator@2.0-service \
+  android.hardware.graphics.mapper@2.0-impl android.hardware.graphics.composer@2.1-service
+m -j4 droid target-files-package otatools
+O=$(get_build_var PRODUCT_OUT)
+test "$(stat -c %s "$O/boot.img")" -le 33554432
+unpack_bootimg --boot_img "$O/boot.img" --out "$OUT_DIR/ido-boot-check"
+cmp "$OUT_DIR/ido-boot-check/kernel" device/xiaomi/ido/prebuilt/ido-6.1-Image.gz-dtb
+find "$O" -name '*target_files*.zip' -print
+```
+
+Use the release team's existing key mapping and approved signing workflow.
+With standard releasetools, set TF to the unique inspected target files ZIP,
+KEYDIR to the approved mapping directory and OTA_KEY to the configured key
+prefix. Keep keys outside this package. Check signing output for unmapped
+APKs, APEX and boot verification requirements.
+
+```bash
+sign_target_files_apks -o -d "$KEYDIR" "$TF" "$OUT_DIR/ido-signed-target.zip"
+ota_from_target_files -k "$OTA_KEY" "$OUT_DIR/ido-signed-target.zip" "$OUT_DIR/ido-signed.zip"
+unzip -t "$OUT_DIR/ido-signed.zip"
+unzip -Z1 "$OUT_DIR/ido-signed-target.zip" | grep -Ei 'egl/|dri/|gralloc|composer|a420|mapper|allocator|vintf|ueventd'
+check_target_files_vintf "$OUT_DIR/ido-signed-target.zip"
+sha256sum "$OUT_DIR/ido-signed.zip"
+```
+
+Inspect the signed target and unpacked final images, including system/vendor
+on non-Treble builds. Use `readelf -h -d -W FILE` for architecture, SONAME
+and dependencies. Verify both ARM ABIs for vendor/lib{,64}/egl/libGLES_mesa.so,
+dri/gallium_dri.so, dri/msm_dri.so symlink and hw/gralloc.ido.so. Verify
+hw/hwcomposer.ido.so for the service ABI. Expect one default instance
+each of allocator 2.0, mapper 2.0 (32+64 passthrough) and composer 2.1,
+one selected implementation per ABI and no legacy EGL, gralloc.msm8916
+or hwcomposer.msm8916 override. Check the three ro.hardware properties,
+GLES version and absence of AEP claims. Compare remaining vendor content
+against the stock build. Check the final ramdisk, init ordering, labels,
+neverallows and ueventd precedence in enforcing mode.
+
+Linux drivers/gpu/drm/msm/adreno/adreno_gpu.c tries direct qcom/NAME,
+direct NAME and request_firmware(qcom/NAME). The product stages files in
+/vendor/firmware/qcom and keeps bare copies. firmware_class.path is
+/vendor/firmware. For probes before mount include the same files at
+/lib/firmware/qcom in the early root or defer probing. Verify with sha256sum
+against inputs/vendor/xiaomi/ido/proprietary/vendor/firmware/.
+
+| File | SHA-256 |
+|---|---|
+| a420_pfp.fw | cca23b697d4a08d8146893985f8196960106a936de74d9a60d6e70cca79d46eb |
+| a420_pm4.fw | 52eced2d9a908651d3f34ad5f68fc5f17d2c46c00b20530bbf1bedd54e5d5512 |
+
+## 4. Physical test and rollback
+
+Use the owner's verified recovery procedure only after coherent full-image
+and board acceptance gates. Capture UART from cold power-on. When a debug
+channel is available collect the following before and after each failure.
+
+```bash
+adb shell 'uname -a; cat /proc/cmdline; getenforce; ls -lZ /dev/dri'
+adb shell 'getprop | grep -Ei "egl|gralloc|hwcomposer|opengles|bootdevice"'
+adb shell 'lshal | grep graphics; dumpsys SurfaceFlinger'
+adb shell 'cat /sys/class/drm/card*-DSI-*/{status,modes}; cat /sys/class/backlight/*/{brightness,max_brightness}'
+adb shell 'cat /sys/kernel/debug/devices_deferred; cat /sys/kernel/debug/dri/0/state'
+adb shell 'cat /sys/class/thermal/thermal_zone*/{type,temp}; cat /sys/kernel/debug/clk/clk_summary'
+adb shell 'cat /sys/kernel/debug/regulator/regulator_summary; dmesg' >ido-kernel.log
+adb logcat -b all -d -v threadtime >ido-android.log
+adb shell 'dumpsys media.camera; dumpsys media.codec; dumpsys power'
+```
+
+1. Check selected live DT, carveouts, storage, TSENS readings, regulator
+   transitions, interrupt counts, MSM/MDP5/DSI probes and firmware. Stop
+   on unsafe power, thermal, SMMU faults, probe loops or repeated resets.
+2. Confirm stable boot animation, correct geometry/colors, gradients, PWM
+   minimum/maximum, blank/unblank, rotation and brightness after resume.
+   Use authorized debug access for KMS state and VBlank/page flip traces.
+   No persistent black screen, underflow, corruption or flicker.
+3. Confirm an Adreno 405 Freedreno renderer in SurfaceFlinger and independent
+   ARM32/ARM64 EGL apps. Exercise GLES2 and GLES3 render/readback, native
+   windows, overlays and real 3D. Verify actual EGL capabilities before
+   retaining ro.opengles.version=196608. Reject software rendering.
+4. Trace format, usage, stride, offsets, dma-buf import, modifier and fence
+   ownership on UI, rotation, video playback, front/rear camera preview,
+   JPEG, recording and replay. Check color range, UV order, stale frames,
+   FD growth and protected-content failure handling. Compare with stock.
+5. Repeat ten screen-off/on cycles, verify actual suspend entry and wake
+   in logs, perform three cold boots and a service restart under memory
+   pressure. Compare clock votes, temperatures and idle current with stock.
+   Log each SKU separately. One phone covers only its own panel.
+6. On failure stop the test, collect logs if safe, enter previously tested
+   recovery, restore the complete known-good signed downstream set and
+   verify boot, display and camera. For a fresh rollback build use a new
+   shell, OUT_DIR and IDO_FREEDRENO=false before lunch. Repeat the image
+   inventory with stock expectations. Never mix kernel, vendor and system
+   from the two selections. No blob deletion until acceptance is recorded.

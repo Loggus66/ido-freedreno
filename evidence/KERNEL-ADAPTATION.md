@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This is the initial baseline/gap inventory, not a completed backport. The package targets **Linux 6.1.0** from the pinned kernel.org archive. No 5.4+ adaptation has been implemented, built, or booted. Production migration remains source-first on downstream 3.10, followed by staged 5.4+ kernel upgrades with hardware testing at each step.
+The 6.1 reference cross-build is complete. The 5.4+ section is a reviewed adaptation plan only. The package targets **Linux 6.1.0** from the pinned kernel.org archive. No 5.4+ adaptation has been implemented, built, or booted. Production migration remains source-first on downstream 3.10, followed by staged 5.4+ kernel upgrades with hardware testing at each step.
 
 The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-phone upgrade without the other board/peripheral ports and full integration acceptance.
 
@@ -19,17 +19,63 @@ The 6.1 work is a mainline display/GPU reference. Do not flash it as a whole-pho
 - No `*8939*` file or MSM8939 match was found under `drivers/pinctrl/qcom`.
 - `drivers/gpu/drm/panel/panel-himax-hx8394.c` is absent. A bounded panel-source search also found no direct R63350 match. These are scoped source observations, not proof that another compatible implementation cannot exist.
 
-Any imported implementation must record its exact upstream release/commit and be reviewed against 6.1 rather than described as native 6.1 support.
+## Changes against 6.1
 
-## Required 6.1 implementation records
+- The only imported complete file is
+  [upstream msm8939.dtsi at Linux v6.12](https://raw.githubusercontent.com/torvalds/linux/v6.12/arch/arm64/boot/dts/qcom/msm8939.dtsi),
+  SHA-256 59c1c45614ffae3976e70d921f9d0fa93b598c0337522410cee633e05e3b0971
+  before adaptation, same path under linux-overlay. It uses
+  qcom,msm8916-pinctrl. The native pinctrl driver supplies this match.
+  Confirm each TLMM function against the board, especially GPIO25/97/98.
+- Restored the 6.1 SMD RPM edge and qcom,ipc signaling via APCS offset 8
+  using the 6.1 msm8916.dtsi pattern. RPM and RPMCC match msm8936, power
+  domains use msm8939. The 6.1 RPMCC table lacks the later XO source.
+  Use the 19.2 MHz board reference for GCC/PLLs, and explicit bus/bus_a
+  RPM clocks for BIMC, PCNOC, SNOC and SNOC-MM as required by icc-rpm.c.
+  Check votes, idle gating, GPU OPP voltages and MDP bandwidth live.
+- Kept qcom,mdss-dsi-ctrl with phy-names dsi. The driver parses phys
+  directly. The 6.1 msm8916_dsi_cfg in drm/msm/dsi/dsi_cfg.c expects
+  mdp_core, iface, bus and vdda/vddio in addition to the link clocks.
+  The generic dsi-controller-main.yaml expects a byte_intf clock,
+  different order, four lanes and per-controller OPP/power properties.
+  Review a SoC-specific binding extension against physical hardware.
+  Do not invent a clock or a fourth lane for NT35521S. Check DSI0 PLL,
+  LP11, PHY timing arithmetic, porch power-stop flags and full reset.
+- 6.1 tsens-v0_1.c calibrate_8939() reads one calib array through word
+  22. Use QFPROM offset 0xa0 (base0), 0x5c bytes, placing word 12 at
+  the upstream mode field 0xd0. The supplied msm8939-v3.0.dtsi overrides
+  nine sensors with ten (IDs 0–3 and 5–10), matching data_8939. Added
+  polling-delay and enabled TSENS/devfreq thermal. Sensor 10 has no
+  dedicated zone here. Calibration, trips, cooling and RPM limits require
+  validation before load. CPU frequency scaling is off. SAW support and
+  CPU power domains remain unresolved. Keep stock protection until proven.
+- New msm8939-xiaomi-ido.dtsi, six generated DTS variants, panel driver,
+  command header and xiaomi,ido.yaml use the [inventory](INVENTORY.md)
+  and scripts/ido-panels.py. Existing 6.1 panel matches do not establish
+  the six vendor command sets. The new driver uses DRM panel callbacks,
+  ordered regulator enables, reset and typed DSI packets. It serializes
+  DCS brightness with power transitions. Verify TPS65132 VIN, current
+  limits (downstream 200/40 mA settings are not implemented by the generic
+  6.1 regulator), rail waveforms and PMIC PWM routing first. A blank
+  interval during reset is expected. No splash framebuffer is assumed.
+- New ido_freedreno_defconfig builds the focused path in-kernel. Linux
+  0001 registers the panel and DTBs, 0002 adds the board compatible.
+  See [diagnostics and commands](BUILD-RESULTS.md). GPIO/PMIC, CPU,
+  secure IOMMU IDs, firmware ownership, RAM map, UART, storage and boot
+  fixups are still device gates. The port assumes a spin-table-capable
+  second stage with valid cpu-release-addr and memory fixups. USB gadget,
+  full Android kernel requirements and unrelated phone drivers are outside
+  this configuration. No assumption of ADB on the reference kernel.
 
-For every new or changed kernel file, record:
+## Reviewed adaptation map for a selected 5.4+ tree
 
-- Origin and whether it is new ido code, a later-mainline import, or a downstream behavioral port.
-- Required headers, Kconfig symbols, device-tree bindings, clocks, resets, regulators, power domains, IOMMU, and firmware.
-- API or binding differences from the source release and the reason for each adaptation.
-- Clean patch application, build, DTC/binding, checkpatch, and warning results.
-- Physical behavior left for the device integrator; a source or build match is not hardware acceptance.
+| Source unit | Required review and rebuild |
+|---|---|
+| Linux 0001 and defconfig | Rebase on target Kconfig and Makefiles. Compare olddefconfig, binder devices/binderfs, DMA-BUF heaps, sync_file, command line, firmware and boot image rules. Check actual vmlinux symbols. |
+| Linux 0002, SoC and board | Rework binding paths and phandle indices against target headers. Check GCC, A53 PLL/APCS, RPM SMD, RPMPD, interconnect and pinctrl matches. Backport missing providers and their binding headers as reviewable units. Recalculate carveouts, CPU release, TSENS calibration and thermal domains. |
+| MDP5, DSI and A405 | Check the revision table, 28 nm PHY operations, PLL parents, IOMMU context banks and secure initialization. Review OPP votes, GEM_INFO UAPI, PRIME, format/modifier advertisement, atomic IN_FENCE_FD and OUT_FENCE_PTR and request_firmware search order. |
+| Panel | Compare drm_panel_init signature, get_modes connector parameter, panel registration return value, MIPI DSI remove/shutdown callbacks, dev_err_probe, backlight helper and bridge prepare order. Preserve packets, reset timing and discharge order through API changes. Validate PWM and TPS65132 enable GPIO semantics. |
+| Userspace | Retest the Mesa DRM transport, gralloc export/import across ABIs, client composition and release fences. Repeat policy, firmware and VINTF checks for each kernel. |
 
 ## 5.4+ adaptation procedure
 

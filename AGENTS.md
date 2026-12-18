@@ -73,6 +73,17 @@ rea doctor --provider ghidra --json
 7. Keep a finding ledger in `evidence/`: observation, inference, unknown, source/evidence path, and how the integrator can resolve it. Do not let a clean pseudocode result upgrade an inference into a fact.
 8. After every source change, rerun the affected build/test. Run `scripts/check-inputs.sh` before final delivery to prove pristine evidence was not altered.
 
+## Reproducing the reference branch
+
+For this branch follow `evidence/BUILD-RESULTS.md` after the unmodified
+baselines. Fetching copies the overlay but does not apply the ordered
+Linux and Mesa patches. Check generated files with
+`python3 scripts/ido-panels.py --check`, run `python3 scripts/test-ido-kernel.py`
+after the target build and run `python3 scripts/test-ido-integration.py`
+against the pinned Android components. The last check uses temporary
+work copies and leaves Android integration to the full-tree owner.
+See `evidence/DEVICE-TEST-PLAN.md` for the opt-in flag and rollback.
+
 ## Patch layout
 
 - `linux-overlay/`: new files laid out exactly as they should appear under `work/linux/` and later under the integration kernel tree. `scripts/fetch-sources.sh` applies this overlay after fetching Linux 6.1.

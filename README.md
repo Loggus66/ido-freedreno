@@ -4,6 +4,14 @@ Standalone work package for developing a Freedreno/Mesa and mainline MSM DRM/KMS
 
 The package contains source references, the actual retained graphics binaries and A420 firmware, a built downstream kernel/DTB payload, reproducible tool/source downloads, and implementation instructions. It does **not** contain a finished Freedreno port or runtime evidence.
 
+## Reference branch
+
+See [status](evidence/STATUS.md), [offline reproduction](evidence/BUILD-RESULTS.md),
+[board and buffer findings](evidence/INVENTORY.md), [kernel adaptation](evidence/KERNEL-ADAPTATION.md)
+and [device integration](evidence/DEVICE-TEST-PLAN.md). The reference builds
+six panel-specific DTBs. Identify the actual panel before packaging one.
+Android keeps the downstream selection by default.
+
 ## Start here
 
 Read `AGENTS.md`. It is the governing workflow, including safety boundaries, patch layout, and required deliverables. Then read `docs/INPUTS.md`, `docs/ENVIRONMENT.md`, `docs/PORTING-PLAN.md`, and `docs/ACCEPTANCE.md`.
@@ -19,6 +27,10 @@ rea doctor --json
 rea setup                         # review changes and restart the selected client
 ./scripts/fetch-sources.sh
 ```
+
+On a provisioned build host skip both installers and REA setup for the
+offline checks. Follow the patch order in the build record after fetching
+sources. Fetching alone copies only the kernel overlay.
 
 REA registration is optional for source-only work; `docs/ENVIRONMENT.md` provides CLI and provider-specific instructions. Do not run `rea setup` for a plugin-managed installation or repeatedly without a changed need.
 

@@ -180,12 +180,18 @@ No full Android manifest or source checkout is needed or permitted. Do not commi
 # Toolchain baseline only; this does not establish ido support.
 DEFCONFIG=defconfig JOBS=4 ./scripts/build-kernel.sh
 
-# After adding an ido defconfig through linux-overlay:
+# Fresh work copies only, after recording unmodified baselines.
+for f in patches/linux/*.patch; do patch --batch --fuzz=0 -p1 -d work/linux <"$f"; done
+patch --batch --fuzz=0 -p1 -d work/mesa3d <patches/mesa/0001-modern-host.patch
+python3 scripts/ido-panels.py --check
 JOBS=4 ./scripts/build-kernel.sh
+python3 scripts/test-ido-kernel.py
 
 # Mesa/Freedreno host build and host-safe tests:
 JOBS=4 ./scripts/build-mesa-host.sh
 JOBS=4 ./scripts/test-mesa-host.sh
+python3 scripts/check-graphics-elf.py
+python3 scripts/test-ido-integration.py
 ```
 
 The Mesa configuration enables Freedreno, GBM, EGL/GLES, X11/Wayland host support, unit tests, and Freedreno/DRM-shim tools. These tests exercise host/build/compiler behavior only. They do not execute the retained ARM Android libraries or prove physical Adreno operation.

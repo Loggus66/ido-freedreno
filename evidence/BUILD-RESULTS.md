@@ -1,0 +1,128 @@
+# Build record
+
+Host Ubuntu 26.04, GCC 15.2, glibc 2.43, Meson 1.10.1, Ninja 1.13.2.
+Bootstrap 5a895c802a80e565743ffa560c1c91724dce6141. Input verification passed.
+Fetched Linux 6.1 (archive SHA-256 2ca1f17051a430f6fed1196e4952717507171acfd97d96577212502703b25deb),
+minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and drm_hwcomposer
+e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
+
+## Unmodified baselines
+
+- DEFCONFIG=defconfig JOBS=4 ./scripts/build-kernel.sh passed for Image.gz and the baseline DTBs before applying changes.
+- JOBS=4 ./scripts/build-mesa-host.sh on 4bc5ec21cffcb1686f1414950df63a087edff36d failed
+  in u_format_table.c and u_format_bptc.c. The host stdlib.h with _GNU_SOURCE
+  declares once_flag and call_once before include/c11/threads_posix.h defines
+  its conflicting pthread wrappers. JOBS=4 ./scripts/test-mesa-host.sh could
+  not start (missing xmlconfig_test).
+
+## Reproduction on a fresh checkout
+
+Run from the package root in Bash. Existing work trees may already have the
+patches. Do not reapply them. The initial defconfig and Mesa observations
+above used the original bootstrap. Fetch on this branch copies new Linux
+overlay files automatically. It does not patch existing files.
+
+```bash
+set -euo pipefail
+./scripts/check-inputs.sh
+./scripts/fetch-sources.sh
+source scripts/env.sh
+mkdir -p work/home work/tmp .cache
+export HOME="$PWD/work/home" TMPDIR="$PWD/work/tmp" XDG_CACHE_HOME="$PWD/.cache"
+export PYTHONDONTWRITEBYTECODE=1 JOBS=4
+for f in patches/linux/*.patch; do patch --batch --fuzz=0 -p1 -d work/linux <"$f"; done
+patch --batch --fuzz=0 -p1 -d work/mesa3d <patches/mesa/0001-modern-host.patch
+python3 scripts/ido-panels.py --check
+./scripts/build-kernel.sh
+python3 scripts/test-ido-kernel.py
+make -C work/linux O="$PWD/out/kernel" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+    -j4 W=1 drivers/gpu/drm/panel/panel-xiaomi-ido.o
+./scripts/build-mesa-host.sh
+./scripts/test-mesa-host.sh
+python3 scripts/check-graphics-elf.py
+python3 scripts/test-ido-integration.py
+./scripts/check-inputs.sh
+```
+
+- Linux patches 0001 (Kconfig, Makefiles) and 0002 (board binding)
+  applied with zero fuzz. Repeated from a fresh extraction using
+  `tar -xJf .cache/downloads/linux-6.1.tar.xz -C work/verify/work/linux --strip-components=1`,
+  `cp -a linux-overlay/{Documentation,arch,drivers} work/verify/work/linux/`
+  and the same patch loop targeting that directory. Copied build-kernel.sh
+  into work/verify/scripts and ran it from work/verify. The canonical
+  outputs are under out/kernel/arch/arm64/boot. The six DTBs are under
+  dts/qcom/msm8939-xiaomi-ido-*.dtb. No concatenation or implicit SKU.
+  DTC produced no ido diagnostics. GCC 15 array-bounds warnings in
+  arch/arm64/kernel/setup.c and net/socket.c are in unmodified code.
+  W=1 panel object passed. The Python check uses gzip, nm, .config
+  and fdtget for symbols, active nodes, supplies, lane counts, graph,
+  IOMMU IDs, TSENS cell, reset and backlight. It passed for all six.
+- Mesa 0001 against 4bc5ec21cffcb1686f1414950df63a087edff36d
+  guards the pthread shim, fixes missing integer/legacy stat declarations
+  and C++ control flow in the bundled DRM header. After compilation,
+  76/86 initially passed. Three symbol checks lacked python, six compiler
+  tests lacked glcpp/GLSL helpers and st_renumerate_test aborted on
+  empty vector indexing. Python 3, building helpers with tests and data()
+  resolved them. Repeated using a fresh copy of inputs/lineageos/external/mesa3d
+  under work/repro/work/mesa3d, zero-fuzz patch and the same two scripts
+  under work/repro/scripts. All 1891 Ninja steps finished and **86/86**
+  Meson tests passed. This is native x86_64 coverage only.
+- R46 minigbm and drm_hwcomposer pins above were exported with git archive
+  to temporary directories under work. The test applies each 0001, runs
+  scripts/test-ido-buffers.sh on actual minigbm layout and shared handle
+  helpers, then applies the AOSP patch to the device/common/vendor snapshot
+  and copies android-overlay/device. See [exact target commands](DEVICE-TEST-PLAN.md).
+  Positive and negative layout/handle checks passed. The GNU Make test
+  evaluates the supplied fragments explicitly, skips missing camera,
+  external policy and vendor includes, and checks the common manifest XML.
+  Both product selections passed with 27 and 0 proprietary EGL copies
+  respectively. No Soong, Kati, target C++ compilation, SELinux policy
+  compilation, VINTF merge, image build or device test was possible.
+- scripts/check-inputs.sh passed on 11,803 entries. The ELF checker
+  verified 55 hashes and 53 DT_NEEDED lists. No ARM binaries executed.
+
+## Kernel diagnostics
+
+Run `work/linux/scripts/checkpatch.pl --root work/linux --no-tree --no-signoff`
+on each patch, adding `-f` for each kernel overlay file. Both patches,
+panel C/header, schema, board DTSI, six DTS files and defconfig passed.
+The imported SoC DTSI had zero errors and nine undocumented-compatible
+warnings (one Adreno 405 and eight MSM8939 SAW nodes).
+
+Optional dt-schema check used local dtschema 2026.12, pylibfdt 1.7.2.post2
+and SWIG in .tools/dt-schema. Equivalent commands with that directory set up:
+
+```bash
+export PYTHONPATH="$PWD/.tools/dt-schema"
+b=work/linux/Documentation/devicetree/bindings
+python3 -c 'from dtschema.doc_validate import main; main()' \
+    "$b/display/panel/xiaomi,ido.yaml" "$b/arm/qcom.yaml"
+python3 -c 'from dtschema.dtb_validate import main; main()' -s "$b" \
+    out/kernel/arch/arm64/boot/dts/qcom/msm8939-xiaomi-ido-*.dtb
+```
+
+Both schema documents passed. Limiting validation to the panel and arm/qcom
+schemas produced no DTB diagnostics. **Full schema validation remains
+partial**. Counted 307 lines containing `.dtb:` across the six final files,
+including repeated messages. Inspect stderr even with exit code zero.
+TSENS, polling and SMSM findings were fixed. Remaining groups include
+CPU power domains, SAW, legacy board IDs, IOMMU secure IDs, SNOC child,
+SMD regulators, PM8916, USB and the DSI controller. The validator also
+warned about unrelated old and duplicate schemas. See the adaptation
+record for why modern DSI properties cannot simply be substituted.
+
+## Local build identifiers
+
+SHA-256 of the canonical out/kernel/arch/arm64/boot artifacts from this
+run. Kernel timestamps, build path and build counters can change Image.gz
+on rebuild. Recompute the hashes for the actual integration tree.
+
+```text
+af863d7f5f7f5ae6879ec358e2c4948ddd926b59081afcbdf89014c8ca20c3c2  Image.gz
+0fefa0a78dd3166da39f4d5160966f2335ff0356d5bc5cec905c10dd2fb5a835  dts/qcom/msm8939-xiaomi-ido-hx8394f-boe-720p.dtb
+bfa0931fe4503f0e73c79e8e0bf7b7c1a490cfbc15ad98035210793d1718b773  dts/qcom/msm8939-xiaomi-ido-ili9881c-tianma-720p.dtb
+56ea8f5c2f7c6bb44368e83c997e7d442930e1cb07ccd39b9e89f107407e31b7  dts/qcom/msm8939-xiaomi-ido-nt35521s-ebbg-720p.dtb
+263949316309ed01fd3862a99c8d042ef8268fe9d04530dea8dc80a65ee225ef  dts/qcom/msm8939-xiaomi-ido-nt35596-1080p-skuk.dtb
+f9ab81c10f5be9130cc4028ba07afba6defe5bcf6f339af55a1bba90c3bc0447  dts/qcom/msm8939-xiaomi-ido-nt35596-1080p.dtb
+90d65f9f44bce1b05e09578f6a14740918ddebca5597b5d34cc82e8dad000e39  dts/qcom/msm8939-xiaomi-ido-r63350-1080p.dtb
+```
