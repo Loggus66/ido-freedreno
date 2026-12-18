@@ -1,7 +1,8 @@
 # Evidence expectations
 
 Start with [NEXT](NEXT.md) and [CHECKLIST](CHECKLIST.md). The latest
-[decision log](JOURNAL.md) points to the [6.1 checks](STAGE1.md).
+[decision log](JOURNAL.md) links the [6.1 checks](STAGE1.md) and
+[early Android boot review](EARLY-BOOT.md).
 
 Use this directory for concise, reviewable conclusions rather than generated binaries or unbounded logs.
 

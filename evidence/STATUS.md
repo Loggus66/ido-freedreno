@@ -16,6 +16,7 @@ placement before testing. Physical tests are blocked.
 | Input and ABI inventory | completed | 11,803 SHA-256 entries, 55 graphics artifacts, ELF and downstream DTB checks. See [inventory](INVENTORY.md). |
 | Kernel build | completed | ARM64 Linux 6.1 Image.gz, all six explicit ido DTBs, panel source and linked symbols checked. See [build record](BUILD-RESULTS.md). |
 | SoC and display | partial | MDP5, DSI0, PHY, panel, A405, RPM, interconnects, IOMMUs, TSENS, UART and eMMC described. Bootloader, CPU voltage policy and physical power sequencing remain open. |
+| UART and eMMC | partial | [K19–K20 and A05](EARLY-BOOT.md) cover six DTBs, kernel configuration, first-stage fstab and a host replay of Android block links. Confirm final ramdisk, console, GPT, mounts and encryption on target. |
 | Mesa host | completed | Baseline failure reproduced. Patched native build with Freedreno enabled and 86/86 host tests passed. |
 | Android graphics | partial | Opt-in packages, linear gralloc, composer, init and policy patches. Clean patch tests and host checks passed. Target linkage, HAL ABI and merged policy require full tree. |
 | Signed image | blocked | Missing full checkout, target boot chain and other board ports. See [integration plan](DEVICE-TEST-PLAN.md). |

@@ -22,7 +22,7 @@ fallback on our six trees conflicts with the existing modem reservation.
   The checker reads the pinned archive, preprocesses the descriptor
   and builds just that DTB in a temporary directory. No bootloader
   image was built, installed or executed.
-- [Linux 6.1 build](STAGE1.md), current Image hash in [K15](WRAPPER.md).
+- [Linux 6.1 build](STAGE1.md), K15 hash in [WRAPPER](WRAPPER.md), updated Image in [K19](BUILD-RESULTS.md).
   The tests use Capstone, cpp, dtc, fdtget and the existing local
   pylibfdt 1.7.2.post2. From the repository root run the following.
   Add `--fetch` to the stock and lk2nd checks only to populate missing caches.
@@ -74,7 +74,9 @@ memory-node state. It excludes other firmware versions and entry paths.
 
 **Host observations.** With two artificial v1 banks, two excluded
 records and only the experimental BoardConfig command line, each
-packed tree grew 282 bytes. The real expanded command line may be
+packed tree grew 282 bytes at 65414a9. After 535510e the model uses
+the evaluated Make arguments and grows by 350 bytes, or 362 with
+IDO_EARLYCON=true. The real expanded command line may be
 larger. The synthetic v1 checks failed for seven missing release
 properties with an assumed boot MPIDR of 0x100. A synthetic reserved
 control passed on each variant. With v0, one bank gave a malformed

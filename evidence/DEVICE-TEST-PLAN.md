@@ -177,9 +177,12 @@ esac
 sha256sum "$D" "$PREBUILT"
 ```
 
-Resolve fstab and /dev/block/by-name paths, encryption and boot header,
-the provisional 7824900.mmc bootdevice, UART, Android kernel requirements,
-USB gadget/debug access and product-specific drivers first. The focused
+Review [K19–K20 and A05](EARLY-BOOT.md) first. Check the original GPT
+labels, filesystem features and encryption footer against the verified
+backup. Do not allow formattable fallback on an unverified data volume.
+Confirm the expected system-as-root layout and verification requirements.
+Check the header, Android kernel requirements, USB gadget/debug access
+and product-specific drivers first. The focused
 defconfig omits USB gadget and CPU frequency scaling. Review inherited
 KGSL/fb0 and postprocessing services, sepolicy, vendor_board settings and
 other package sources absent from this snapshot. Resolve stale init writes
@@ -191,6 +194,11 @@ libraries using ALLOW_MISSING_DEPENDENCIES.
 Use a fresh shell and isolated output directory per selection. The example
 assumes lineage_ido-userdebug. Export the flag before lunch and check it
 survives product evaluation and Soong environment filtering.
+Leave IDO_EARLYCON unset unless the UART routing, voltage, clocks and
+initialization by earlier firmware have been verified. In that case
+export IDO_EARLYCON=true before lunch in a separate diagnostic build.
+An unready UART can stall early output. Check both the built command
+line and the final /chosen/bootargs after any loader changes.
 
 ```bash
 cd "$A"
@@ -199,6 +207,8 @@ source build/envsetup.sh
 lunch lineage_ido-userdebug
 get_build_var BOARD_GPU_DRIVERS
 get_build_var TARGET_PREBUILT_KERNEL
+get_build_var BOARD_KERNEL_CMDLINE
+get_build_var TARGET_RECOVERY_FSTAB
 m -j4 libGLES_mesa gallium_dri gralloc.ido hwcomposer.ido \
   android.hardware.graphics.allocator@2.0-impl android.hardware.graphics.allocator@2.0-service \
   android.hardware.graphics.mapper@2.0-impl android.hardware.graphics.composer@2.1-service
@@ -230,6 +240,25 @@ unzip -t "$OUT_DIR/ido-signed.zip"
 unzip -Z1 "$OUT_DIR/ido-signed-target.zip" | grep -Ei 'egl/|dri/|gralloc|composer|a420|mapper|allocator|vintf|ueventd'
 check_target_files_vintf "$OUT_DIR/ido-signed-target.zip"
 sha256sum "$OUT_DIR/ido-signed.zip"
+```
+
+For the 6.1 target files, compare the exact first-stage file and the
+unchanged vendor fstab with their reviewed sources. Inspect recovery
+separately. Check both the target files and the actual unpacked boot
+ramdisk, init imports and file labels. Verify there is no competing DT,
+ODM or vendor fstab at first-stage lookup. If force_normal_boot changes
+the root, stop and adapt the location. Confirm that the signing policy
+and any required AVB or verity metadata are enforced. For rollback
+verify the original DT entry, old controller and console, and absence
+of the experimental ramdisk entry.
+
+```bash
+Z="$OUT_DIR/ido-signed-target.zip"
+unzip -p "$Z" BOOT/RAMDISK/fstab.qcom | cmp - device/xiaomi/ido/freedreno/fstab.first-stage || exit 1
+V=$(unzip -Z1 "$Z" | grep -Ex '(VENDOR|SYSTEM/vendor)/etc/fstab.qcom') || exit 1
+unzip -p "$Z" "$V" | cmp - device/xiaomi/ido/rootdir/etc/fstab.qcom || exit 1
+unzip -Z1 "$Z" | grep -E 'fstab|ueventd.rc|init.(recovery.)?qcom.rc|BOOT/cmdline'
+unzip -p "$Z" BOOT/cmdline
 ```
 
 For K15 repeat the boot check on the boot.img extracted from the final
@@ -276,7 +305,11 @@ channel is available collect the following before and after each failure.
 
 ```bash
 adb shell 'uname -a; cat /proc/cmdline; getenforce; ls -lZ /dev/dri'
-adb shell 'getprop | grep -Ei "egl|gralloc|hwcomposer|opengles|bootdevice"'
+adb shell 'getprop | grep -Ei "egl|gralloc|hwcomposer|opengles|bootdevice|boot_devices|ido_soc|boot.console"'
+adb shell 'cat /proc/consoles; readlink -f /sys/class/mmc_host/mmc0/device'
+adb shell 'cat /sys/class/block/mmcblk*p*/uevent; ls -lZ /dev/block/bootdevice'
+adb shell 'ls -lZ /dev/block/platform/soc@0/7824900.mmc/by-name /dev/block/by-name/system'
+adb shell 'cat /proc/mounts /proc/swaps; cat /sys/block/zram0/comp_algorithm'
 adb shell 'lshal | grep graphics; dumpsys SurfaceFlinger'
 adb shell 'cat /sys/class/drm/card*-DSI-*/{status,modes}; cat /sys/class/backlight/*/{brightness,max_brightness}'
 adb shell 'cat /sys/kernel/debug/devices_deferred; cat /sys/kernel/debug/dri/0/state'
@@ -285,6 +318,12 @@ adb shell 'cat /sys/kernel/debug/regulator/regulator_summary; dmesg' >ido-kernel
 adb logcat -b all -d -v threadtime >ido-android.log
 adb shell 'dumpsys media.camera; dumpsys media.codec; dumpsys power'
 ```
+
+Compare the actual controller ancestor and PARTNAME=system event with
+the ramdisk path. Confirm that both system links resolve to the same
+partition, verify read-only system mount and policy, and investigate
+any config/frp discrepancy without writing either partition. Keep UART
+logs of first-stage lookup, SwitchRoot and the later vendor mount_all.
 
 1. Check selected live DT, carveouts, storage, TSENS readings, regulator
    transitions, interrupt counts, MSM/MDP5/DSI probes and firmware. Stop

@@ -29,6 +29,15 @@ holding pen and cache maintenance. The stock qcom,arm-cortex-acc method
 does not directly map to a Linux 6.1 DT CPU operation. No real release
 address or 5.4 implementation is supplied.
 
+[K19–K20 and A05](EARLY-BOOT.md) depend on the 6.1 OF platform name,
+UARTDM early console registration and the SDC1 node name and first reg.
+For each 5.4+ candidate rederive the sysfs path from that tree and verify
+it with actual uevents. Update the ramdisk entry, boot_devices, init and
+ueventd paths together. Review earlycon initialization, GPT, FAT default
+codepage and charset, F2FS features, dm-crypt, loop, zram compressor
+selection and zsmalloc symbols against the destination Kconfig. Rebuild
+the kernel and recheck placement and the Android product separately.
+
 ## Directly verified 6.1 anchors
 
 - `work/linux/Makefile`: `VERSION = 6`, `PATCHLEVEL = 1`, `SUBLEVEL = 0`.

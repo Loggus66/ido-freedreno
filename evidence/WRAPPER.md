@@ -1,5 +1,9 @@
 # K15 · optional ARM64 alignment wrapper for ido
 
+The Linux Image sizes, hashes and end addresses below describe the
+earlier build. See the [K19 rebuild](BUILD-RESULTS.md) for updated
+values and the repeated placement checks.
+
 **Host result only.** This packaging path addresses the [K14 alignment
 conflict](ABOOT.md) for the reviewed MIUI V9.6.1.0.LAIMIFD loader and
 the current Linux 6.1 Image. The shipping 3.10 configuration, aboot,

@@ -6,10 +6,69 @@ Fetched Linux 6.1 (archive SHA-256 2ca1f17051a430f6fed1196e4952717507171acfd97d9
 minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and drm_hwcomposer
 e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
 
-## Latest Linux pass
+## K19, K20 and A05 · 7bf8e27, 535510e and 15d821f
+
+[Source review, inferences and remaining gates](EARLY-BOOT.md). Existing
+Linux 6.1 tree with patches 0001–0006. Only the defconfig changed in
+the kernel sources. Incremental build with the same cross toolchain.
+Use the earlier environment setup below. For K12 and K17 use the
+[stock](STOCK-BOOT.md) and [lk2nd](RAM-SMP.md) cache instructions.
+For the new test add --fetch on the first run to retrieve 14 text files
+(482,626 bytes total) under work/k19. Use a host C++17 compiler.
+
+```bash
+mkdir -p work/home work/tmp .cache
+export HOME="$PWD/work/home" TMPDIR="$PWD/work/tmp" XDG_CACHE_HOME="$PWD/.cache"
+export PYTHONDONTWRITEBYTECODE=1 JOBS=4
+source scripts/env.sh
+export PYTHONPATH="$PWD/.tools/dt-schema"
+cp linux-overlay/arch/arm64/configs/ido_freedreno_defconfig work/linux/arch/arm64/configs/
+JOBS=4 ./scripts/build-kernel.sh
+./scripts/check-inputs.sh
+python3 scripts/test-ido-kernel.py
+python3 scripts/test-ido-integration.py
+python3 scripts/test-ido-bindings.py
+python3 scripts/check-ido-stock.py
+python3 scripts/check-ido-aboot.py
+python3 scripts/test-ido-wrapper.py
+python3 scripts/test-ido-fixups.py
+python3 scripts/check-ido-lk2nd.py
+python3 scripts/test-ido-handoff.py
+python3 scripts/check-ido-boot.py
+sha256sum out/kernel/arch/arm64/boot/Image{,.gz}
+```
+
+All ten scripts and input verification passed. Four known array-bounds
+warnings in arch/arm64/kernel/setup.c and net/socket.c. As before,
+unrelated old schema warnings, 15 changed binding documents passed,
+zero DTB diagnostics. Clean patch tests passed all four combinations
+of IDO_FREEDRENO and IDO_EARLYCON, including unchanged recovery fstab
+selection and 27 or zero proprietary EGL copies. Missing and corrupted
+cache controls failed closed in a temporary directory. No full Android
+build or physical test.
+
+| Path under out/kernel/arch/arm64/boot | Bytes | SHA-256 |
+|---|---|---|
+| Image | 12063232 | `c941c3105ce9ee1c2550969f7c92a779f945547f10f5098643547e82e658acdb` |
+| Image.gz | 5030193 | `bf2951128bb41e165e4a3881c456271bd8842ae91d8b9807a15eafcd0152432c` |
+| dts/qcom/msm8939-xiaomi-ido-hx8394f-boe-720p.dtb | 43822 | `2a9a002edb59b055a052dfbdeb980f446f5c4021429830606f4be5ab4a8cdee6` |
+
+K14 reproduced the conflict at +0x80000. The larger Image has
+text_offset 0, flags 0xa and effective size 0xbf0000. In the two K15
+fixtures the wrapped kernel starts at 0x80200000 and ends at 0x80df0000
+(exclusive). Reproduced the first synthetic case with
+`python3 scripts/pack-ido-aboot.py --ram-base 0x80000000 --panel hx8394f-boe-720p --output "$newtmp/fixture.gz-dtb"`
+in a fresh temporary directory. The 5,083,172-byte payload had SHA-256
+`c7c99bf9af135f683a468abb3de1f7aa71298b3936596996f96fd0fd1dad227f`.
+The example base and panel have no device provenance. Neither is a
+default. K16 model growth was 350 bytes or 362 with earlycon. All six
+raw trees still lack the seven required secondary CPU slots in the
+model. K10 and D01 remain blocked.
+
+## Earlier Linux pass
 
 See [STAGE1](STAGE1.md) for the clean Linux 6.1 run with patches
-0001–0006 and the latest hashes. At b4a1f4a the six DTBs passed full
+0001–0006 and the hashes from that run. At b4a1f4a the six DTBs passed full
 validation with 15 changed binding documents. At 31a9313 the expanded
 handoff tests passed with both clean and incremental Image builds.
 The raw DTBs still fail the loader check. The earlier 102 diagnostics

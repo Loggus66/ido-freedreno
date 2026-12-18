@@ -1,5 +1,9 @@
 # Stock ido aboot · static review K13 and K14
 
+The Linux Image sizes, hashes and end addresses below describe the
+earlier build. See the [K19 rebuild](BUILD-RESULTS.md) for updated
+values and the repeated placement checks.
+
 **Stop before a direct boot of the current Linux 6.1 Image.** The reviewed
 ARM64 path violates its placement requirement. The automatic panel list
 also differs from both the stock tree and the supplied downstream tree.
