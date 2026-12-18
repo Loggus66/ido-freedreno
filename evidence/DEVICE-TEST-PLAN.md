@@ -301,6 +301,9 @@ against inputs/vendor/xiaomi/ido/proprietary/vendor/firmware/.
 
 Repeat in both full builds. Follow [A06–A08](ANDROID-LEGACY.md) and [A09–A11](DISPLAY-SPLIT.md). Record
 the selected source paths for memtrack.msm8916 and the light HAL.
+Compare hardware/interfaces, system/memory/libmemtrack and the resolved
+CAF checkout against the [A11 references](MEMTRACK.md). Check installed
+memtrack modules, service and SELinux domain in each variant.
 Use the [A10 and K21 limits](BACKLIGHT.md) when inspecting brightness.
 Inspect linker namespaces and dependencies of copied vendor ELF files
 after removing the old HWC package. Verify that every declared service
@@ -413,9 +416,28 @@ control. Record saturation separately from the requested sysfs values.
 The experiment advertises BACKLIGHT only. Confirm unsupported status for
 RGB and buttons and check their original behavior on rollback.
 
-Compare memtrack GL and graphics totals before, during and after a known
-allocation workload. Verify the appropriate service is registered and
-inspect logs for empty records or KGSL errors. Record the selected SKU,
+Run the memtrack 1.0 VTS suite and independently compare a controlled
+GLES allocation with a gralloc surface shared between two test PIDs.
+Collect before allocation, after touching pages, after duplicating
+an FD, after import and closing the DMA-BUF FD, and after final release.
+
+```bash
+atest VtsHalMemtrackV1_0TargetTest
+adb shell dumpsys meminfo "$TEST_PID"
+adb shell dumpsys meminfo "$PEER_PID"
+adb shell 'ps -AZ | grep memtrack'
+```
+
+Use the test processes' actual PIDs. Log each direct IMemtrack::getMemory
+status, vector length, flags and bytes, and the libmemtrack query return
+code in the test client. Include OTHER first. Discard failed queries.
+For a known resident allocation verify that duplication preserves totals,
+the surface appears only in GRAPHICS and shared PSS matches ownership.
+Check smaps overlap and explain retained bytes after release. Treat
+successful empty vectors under load as inconclusive. Record permission
+failures without weakening policy. See [the controls](MEMTRACK.md).
+
+Record the selected SKU,
 RAM size, SurfaceFlinger renderer, LiveDisplay interfaces and brightness
 path. Do not manually start ppd or write to unknown display controls.
 

@@ -86,7 +86,6 @@ unaccounted bytes for GL. GRAPHICS returns 8192 unaccounted bytes,
 excluding its egl_image entry. The supplied msm8909 parser also needs
 KGSL but uses a different record format. Neither test runs a target HAL.
 
-Review the real HIDL error path and the available DRM fdinfo and DMA-BUF
-accounting on the pinned kernel before choosing a replacement. Preserve
-process ownership, shared buffer treatment and explicit unsupported/error
-results. No zero-filled fallback or debugfs permission expansion.
+[A11](MEMTRACK.md) follows these errors through the Android 11 client.
+The adapter hides them, and fdinfo alone cannot recover ownership.
+The provider selection stays unchanged pending a viable accounting path.

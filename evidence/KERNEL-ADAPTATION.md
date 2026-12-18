@@ -134,3 +134,12 @@ After the 6.1 result is verified:
 7. Let the device integrator perform a coherent full-image build and physical regression tests before enabling the migrated stack or removing the rollback.
 
 A patch map without destination-version execution must be labeled **reviewed adaptation plan**, not a completed 5.4+ backport.
+
+## GPU memory accounting across versions
+
+[A11](MEMTRACK.md) checks MSM and DMA-BUF fdinfo on 6.1. On a candidate
+5.4+ tree recheck the driver file operations, enabled procfs fields,
+DMA-BUF inode uniqueness, PRIME cache lifetime, page accounting and
+access checks. Preserve the unsupported cases in the client tests.
+The 6.1 formatters alone cannot recover per-process shares. No fdinfo
+extension or 5.4 backport was implemented.

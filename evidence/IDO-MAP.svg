@@ -22,7 +22,7 @@
   </defs>
   <rect width="1440" height="1060" fill="#f3f7f9"/>
   <text class="k later" x="48" y="46">XIAOMI REDMI 3  /  IDO     •     MSM8939     •     ADRENO 405</text>
-  <text class="small" x="1392" y="46" text-anchor="end">18.12.2026    /    исходники cea6802</text>
+  <text class="small" x="1392" y="46" text-anchor="end">18.12.2026    /    исходники db66db4</text>
   <text class="main" x="46" y="101">Переход на открытую графику</text>
   <text class="p" x="48" y="140">Экспериментальная ветка Linux 6.1   ·   MSM DRM/KMS + Mesa/Freedreno   ·   Android 11</text>
   <rect x="1018" y="76" width="374" height="68" rx="12" fill="#f6e5e6"/>
@@ -82,10 +82,10 @@
     <text class="p" y="547">Верхние коды PWM совпадают.</text>
     <text class="p" y="573">Измерить импульсы и яркость.</text>
     <text class="k review" y="646">A11, A02   /   СЛЕДУЮЩИЙ ШАГ</text>
-    <text class="h" y="681">Убрать зависимость от KGSL</text>
-    <text class="p" y="713">Проверить memtrack через DRM</text>
-    <text class="p" y="739">и DMA-BUF, исключить двойной учёт.</text>
-    <text class="p" y="765">Сверить ABI, форматы и fences.</text>
+    <text class="h" y="681">Проследить путь буфера</text>
+    <text class="p" y="713">Без KGSL ошибки скрыты.</text>
+    <text class="p" y="739">По fdinfo не видны владельцы GEM.</text>
+    <text class="p" y="765">Проверить импорт и закрытие FD.</text>
   </g>
   <g transform="translate(1006 0)">
     <text class="k later" y="262">D07, D02   /   ДО ИСПЫТАНИЙ</text>

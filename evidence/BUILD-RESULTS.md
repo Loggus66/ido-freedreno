@@ -6,6 +6,29 @@ Fetched Linux 6.1 (archive SHA-256 2ca1f17051a430f6fed1196e4952717507171acfd97d9
 minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and drm_hwcomposer
 e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
 
+## A11 · db66db4
+
+[Memory accounting](MEMTRACK.md). Reuse work/linux and out/kernel
+from 7bf8e27 plus the A06 and A09 caches. Add --fetch once to the
+new command for missing sources. It checks all three manifests.
+The [new pins](../manifests/MEMTRACK-SOURCES.tsv) total 21,595 bytes
+decoded. A clean fetch reproduced all nine files and a deliberately
+altered libmemtrack.cpp in a temporary cache failed hash verification.
+
+Repeat the A10 and K21 command block below, then run
+
+```bash
+python3 scripts/test-ido-memtrack.py
+```
+
+All ten checks passed at db66db4, including clean patch application and
+both CAF and msm8909 fixtures. The new check reproduced false success
+on ENOENT and EACCES, early exit on an injected unsupported type and
+two different ownership cases with identical visible fields. Verified
+all six pinned kernel sources against the 6.1 tarball and all three
+fdinfo symbols in vmlinux. No change to production code or kernel build.
+No device, full Android build, live procfs sample or VTS run.
+
 ## A10 and K21 · 42259dd and cea6802
 
 [Scope, paths and PWM results](BACKLIGHT.md). Repeat with the kernel
