@@ -2,11 +2,15 @@
 """Exercise clean R46 patches and the supplied Make fragments, without Android tools."""
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess as sp
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
+if not __debug__:
+    sys.exit('Run tests without Python optimization')
 ROOT = Path(__file__).resolve().parents[1]
 PINS = {'minigbm': 'aa65a6a67cd41390d4e8a0f87e20d3191db2994d',
         'drm_hwcomposer': 'e6aedbde1d66fb03c078726fcb8eda55983bdb75'}
@@ -21,7 +25,46 @@ def patch(tree, group):
             sp.run(['patch', '-s', '--batch', '--fuzz=0', '-p1'], stdin=f, cwd=tree, check=True)
 
 
-def evaluate(tree, enabled):
+def check_boot(tree, pkg, files, args, mesa, early):
+    controller = '7824900.mmc' if mesa else '7824900.sdhci'
+    parent = 'soc@0' if mesa else 'soc.0'
+    tty = 'ttyMSM0' if mesa else 'ttyHSL0'
+    options = dict(a.split('=', 1) for a in args if '=' in a)
+    assert len(options) == sum('=' in a for a in args), args
+    assert options['androidboot.hardware'] == 'qcom'
+    assert options['androidboot.console'] == tty
+    assert options['console'] == tty + (',115200n8' if mesa else ',115200,n8')
+    assert args.count('earlycon') == int(mesa and early)
+    assert options['androidboot.bootdevice'] == controller
+    device = parent + '/' + controller
+    assert options.get('androidboot.ido_soc') == (parent if mesa else None)
+    assert options.get('androidboot.boot_devices') == (device if mesa else None)
+    for module in ('fstab.qcom', 'init.qcom.rc', 'init.recovery.qcom.rc', 'ueventd.qcom.rc'):
+        assert pkg.count(module) == 1, module
+    first = [f for f in files if f.endswith(':ramdisk/fstab.qcom')]
+    assert len(first) == int(mesa)
+    directory = '/dev/block/platform/' + device
+    if mesa:
+        rows = [line.split() for line in (tree / first[0].split(':')[0]).read_text().splitlines()
+                if line.strip() and not line.startswith('#')]
+        assert rows == [[directory + '/by-name/system', '/system', 'ext4',
+                         'ro,barrier=1,discard', 'wait,first_stage_mount']], rows
+    # Model the two property expansions in normal and recovery init.
+    props = {'ro.boot.' + k[12:]: v for k, v in options.items() if k.startswith('androidboot.')}
+    rc = tree / COMMON / 'rootdir/etc'
+    for name in ('init.qcom.rc', 'init.recovery.qcom.rc'):
+        text = (rc / name).read_text()
+        text = re.sub(r'\$\{(ro\.boot\.\w+)(?::-(.*?))?\}',
+                      lambda m: props.get(m[1], m[2] or ''), text)
+        fs = text.split('\non fs\n', 1)[1].splitlines()
+        assert fs[0].split() == ['wait', directory], fs[:2]
+        assert fs[1].split() == ['symlink', directory, '/dev/block/bootdevice'], fs[:2]
+    rules = [line.split() for line in (rc / 'ueventd.qcom.rc').read_text().splitlines()]
+    for partition in ('frp', 'config'):
+        assert rules.count([directory + '/by-name/' + partition, '0600', 'system', 'system']) == 1
+
+
+def make_records(tree, enabled, early=False):
     # Evaluate supplied fragments explicitly. GNU Make ignores unavailable
     # inherit-product functions. Only the missing non-graphics includes are optional.
     makefile = f'''include {IDO}/BoardConfig.mk
@@ -34,12 +77,20 @@ $(info PKG $(PRODUCT_PACKAGES))
 $(info FILE $(PRODUCT_COPY_FILES))
 $(info PROP $(PRODUCT_PROPERTY_OVERRIDES) $(PRODUCT_VENDOR_PROPERTIES))
 $(info BOARD $(TARGET_KERNEL_CONFIG) $(BOARD_GPU_DRIVERS) $(BOARD_SEPOLICY_DIRS) $(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS))
+$(info CMD $(BOARD_KERNEL_CMDLINE))
+$(info RECOVERY $(TARGET_RECOVERY_FSTAB))
 all: ; @:
 '''
     output = sp.check_output(['make', '-s', '-f', '-', 'TARGET_PRODUCT=lineage_ido',
                               'TARGET_COPY_OUT_VENDOR=vendor', 'TARGET_BOARD_PLATFORM_VARIANT=msm8939',
+                              'TARGET_COPY_OUT_RAMDISK=ramdisk', 'IDO_EARLYCON=' + str(early).lower(),
                               'IDO_FREEDRENO=' + enabled], cwd=tree, input=makefile, text=True)
-    records = {line.split()[0]: line.split()[1:] for line in output.splitlines() if line.strip()}
+    return {line.split()[0]: line.split()[1:] for line in output.splitlines() if line.strip()}
+
+
+def evaluate(tree, enabled, early=False):
+    records = make_records(tree, enabled, early)
+    assert records['RECOVERY'] == [IDO + '/rootdir/etc/fstab.qcom']
     pkg, files, prop, board = (records[k] for k in ('PKG', 'FILE', 'PROP', 'BOARD'))
     for service in ('allocator@2.0-service', 'allocator@2.0-impl', 'mapper@2.0-impl',
                     'composer@2.1-service'):
@@ -48,6 +99,7 @@ all: ; @:
     new = {'libGLES_mesa:32', 'libGLES_mesa:64', 'gallium_dri:32', 'gallium_dri:64',
            'gralloc.ido:32', 'gralloc.ido:64', 'hwcomposer.ido'}
     mesa = enabled == 'true'
+    check_boot(tree, pkg, files, records['CMD'], mesa, early)
     for name in (new if mesa else old):
         assert pkg.count(name) == 1, name
     assert (old if mesa else new).isdisjoint(pkg)
@@ -67,9 +119,9 @@ all: ; @:
         assert sum(f.endswith('/' + fw) for f in files) == (2 if mesa else 1)
     for lib in ('libC2D2.so', 'libOpenCL.so', 'libRSDriver_adreno.so'):
         assert sum(f.endswith('/' + lib) for f in files) == 2, lib
-    print('IDO_FREEDRENO=' + enabled, 'OK, proprietary EGL copies', len(egl))
+    print('IDO_FREEDRENO=' + enabled, 'earlycon requested', early, 'OK, proprietary EGL copies', len(egl))
     return {f for f in files if '/egl/' not in f and 'opengles.aep' not in f
-            and '/firmware/qcom/a420_' not in f}
+            and '/firmware/qcom/a420_' not in f and not f.endswith(':ramdisk/fstab.qcom')}
 
 
 def test(tree):
@@ -81,6 +133,11 @@ def test(tree):
         patch(dest, name)
     sp.run(['./scripts/test-ido-buffers.sh'], cwd=ROOT, check=True,
            env=dict(os.environ, MINIGBM=str(tree / 'external/minigbm')))
+    prepare_device(tree)
+    check_product(tree)
+
+
+def prepare_device(tree):
     for name in (COMMON, IDO, VENDOR):
         src = ROOT / 'inputs' / ('lineageos' if name != VENDOR else '') / name
         shutil.copytree(src, tree / name, ignore=shutil.ignore_patterns('proprietary'))
@@ -92,6 +149,9 @@ def test(tree):
         path = tree / source
         if not (tree / missing).exists():
             path.write_text(path.read_text().replace('include ' + missing, '-include ' + missing))
+
+
+def check_product(tree):
     manifest = ET.parse(tree / COMMON / 'manifest.xml')
     for name, version in [('allocator', '2.0'), ('mapper', '2.0'), ('composer', '2.1')]:
         hal, = [h for h in manifest.findall('hal')
@@ -99,9 +159,11 @@ def test(tree):
         assert hal.findtext('version') == version and hal.findtext('interface/instance') == 'default'
         if name == 'mapper':
             assert hal.find('transport').get('arch') == '32+64'
-    assert evaluate(tree, 'false') == evaluate(tree, 'true')
+    for early in (False, True):
+        assert evaluate(tree, 'false', early) == evaluate(tree, 'true', early)
     print('Clean patch application, common VINTF and package selection OK')
 
 
-with tempfile.TemporaryDirectory(dir=ROOT / 'work') as tmp:
-    test(Path(tmp))
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(dir=ROOT / 'work') as tmp:
+        test(Path(tmp))

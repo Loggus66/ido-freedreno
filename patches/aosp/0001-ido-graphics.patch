@@ -1,6 +1,6 @@
 --- a/device/xiaomi/ido/BoardConfig.mk
 +++ b/device/xiaomi/ido/BoardConfig.mk
-@@ -86,8 +86,22 @@
+@@ -86,8 +86,26 @@
  
  # Kernel
  BOARD_KERNEL_IMAGE_NAME := Image.gz-dtb
@@ -14,7 +14,11 @@
 +TARGET_KERNEL_VERSION := 6.1
 +# One externally verified Image.gz + one selected DTB. Never append all six.
 +TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/ido-6.1-Image.gz-dtb
-+BOARD_KERNEL_CMDLINE := console=ttyMSM0,115200n8 androidboot.console=ttyMSM0 androidboot.hardware=qcom androidboot.bootdevice=7824900.mmc firmware_class.path=/vendor/firmware
++BOARD_KERNEL_CMDLINE := console=ttyMSM0,115200n8 androidboot.console=ttyMSM0 androidboot.hardware=qcom androidboot.bootdevice=7824900.mmc androidboot.ido_soc=soc@0 androidboot.boot_devices=soc@0/7824900.mmc firmware_class.path=/vendor/firmware
++# The UARTDM early writer depends on a clocked and initialized port.
++ifeq ($(IDO_EARLYCON),true)
++BOARD_KERNEL_CMDLINE += earlycon
++endif
 +BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/freedreno/sepolicy
 +else
  TARGET_KERNEL_SOURCE := kernel/xiaomi/msm8916
@@ -127,6 +131,17 @@
      vendor/xiaomi/ido/proprietary/vendor/lib64/libOpenCL.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libOpenCL.so \
 --- a/device/cyanogen/msm8916-common/rootdir/etc/init.qcom.rc
 +++ b/device/cyanogen/msm8916-common/rootdir/etc/init.qcom.rc
+@@ -61,8 +61,8 @@
+     write /sys/module/zswap/parameters/enabled 1
+ 
+ on fs
+-    wait /dev/block/platform/soc.0/${ro.boot.bootdevice}
+-    symlink /dev/block/platform/soc.0/${ro.boot.bootdevice} /dev/block/bootdevice
++    wait /dev/block/platform/${ro.boot.ido_soc:-soc.0}/${ro.boot.bootdevice}
++    symlink /dev/block/platform/${ro.boot.ido_soc:-soc.0}/${ro.boot.bootdevice} /dev/block/bootdevice
+ 
+     mount_all /vendor/etc/fstab.qcom  --early
+ 
 @@ -200,6 +200,9 @@
      chown system graphics /sys/class/graphics/fb0/modes
      chmod 0664 /sys/class/graphics/fb0/modes
@@ -139,11 +154,28 @@
      user root
 --- a/device/cyanogen/msm8916-common/rootdir/etc/ueventd.qcom.rc
 +++ b/device/cyanogen/msm8916-common/rootdir/etc/ueventd.qcom.rc
-@@ -271,3 +271,7 @@
+@@ -271,3 +271,11 @@
  
  /dev/block/platform/soc.0/7824900.sdhci/by-name/frp           0600    system     system
  /dev/block/platform/soc.0/7824900.sdhci/by-name/config        0600    system     system
 +
++# Keep the same block permissions when booting the mainline DT.
++/dev/block/platform/soc@0/7824900.mmc/by-name/frp             0600    system     system
++/dev/block/platform/soc@0/7824900.mmc/by-name/config          0600    system     system
++
 +# The primary DRM node belongs to the compositor. Render clients use renderD128.
 +/dev/dri/card0            0660   system     graphics
 +/dev/dri/renderD128       0666   root       graphics
+--- a/device/cyanogen/msm8916-common/rootdir/etc/init.recovery.qcom.rc
++++ b/device/cyanogen/msm8916-common/rootdir/etc/init.recovery.qcom.rc
+@@ -2,8 +2,8 @@
+ import init.recovery.twrp.rc
+ 
+ on fs
+-    wait /dev/block/platform/soc.0/${ro.boot.bootdevice}
+-    symlink /dev/block/platform/soc.0/${ro.boot.bootdevice} /dev/block/bootdevice
++    wait /dev/block/platform/${ro.boot.ido_soc:-soc.0}/${ro.boot.bootdevice}
++    symlink /dev/block/platform/${ro.boot.ido_soc:-soc.0}/${ro.boot.bootdevice} /dev/block/bootdevice
+     setprop sys.usb.ffs.aio_compat 1
+     setprop persist.adb.nonblocking_ffs 0
+     setprop ro.adb.nonblocking_ffs 0

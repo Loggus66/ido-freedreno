@@ -115,9 +115,12 @@ def main():
     pad = stock_paths()
     files = sorted((BOOT / 'dts/qcom').glob('msm8939-xiaomi-ido-*.dtb'))
     assert len(files) == 6
-    patch = (ROOT / 'patches/aosp/0001-ido-graphics.patch').read_text()
-    cmdline, = [line.split(' := ')[1] for line in patch.splitlines()
-                if line.startswith('+BOARD_KERNEL_CMDLINE := ')]
+    integration = runpy.run_path(str(ROOT / 'scripts/test-ido-integration.py'))
+    with tempfile.TemporaryDirectory(dir=ROOT / 'work') as tree:
+        integration['prepare_device'](Path(tree))
+        cmdline, diagnostic = [' '.join(integration['make_records'](Path(tree), 'true', early)['CMD'])
+                               for early in (False, True)]
+        assert diagnostic == cmdline + ' earlycon'
     expected = struct.pack('>4Q', 0x80000000, 0x40000000, 0xc0000000, 0x40000000)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'modeled.dtb'
@@ -129,6 +132,10 @@ def main():
             errors = check(dt, path, 'missing cpu-release-addr')
             assert errors.count('missing cpu-release-addr') == 7 and 'RAM' not in errors
             print(file.name, 'v1 growth', dt.totalsize()-len(blob), 'bytes, 7 missing slots')
+            early = replay(blob, 1, BANKS, diagnostic, pad)
+            assert early.getprop(early.path_offset('/chosen'), 'bootargs').as_str() == diagnostic
+            assert early.getprop(early.path_offset('/chosen'), 'stdout-path').as_str() == 'serial0:115200n8'
+            print('  earlycon growth', early.totalsize()-len(blob), 'bytes')
             positive_control(dt)
             check(dt, path)
         check(replay(blob, 0, BANKS[:1], cmdline, pad), path, 'bad reg on /memory')

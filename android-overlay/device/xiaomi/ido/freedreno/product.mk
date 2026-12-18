@@ -16,5 +16,6 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.hardware.hwcomposer=ido
 
 PRODUCT_COPY_FILES += \
+    device/xiaomi/ido/freedreno/fstab.first-stage:$(TARGET_COPY_OUT_RAMDISK)/fstab.qcom \
     vendor/xiaomi/ido/proprietary/vendor/firmware/a420_pfp.fw:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/a420_pfp.fw \
     vendor/xiaomi/ido/proprietary/vendor/firmware/a420_pm4.fw:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/a420_pm4.fw
