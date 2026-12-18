@@ -17,6 +17,19 @@ index 02e8e5d..6e7f333 100644
 +    cflags: ["-DDRV_MSM", "-DIDO_LINEAR"],
 +    srcs: ["cros_gralloc/gralloc0/gralloc0.cc"],
 +}
+diff --git a/cros_gralloc/cros_gralloc_buffer.cc b/cros_gralloc/cros_gralloc_buffer.cc
+index 2982505..dab02f4 100644
+--- a/cros_gralloc/cros_gralloc_buffer.cc
++++ b/cros_gralloc/cros_gralloc_buffer.cc
+@@ -27,7 +27,7 @@ cros_gralloc_buffer::~cros_gralloc_buffer()
+ 	drv_bo_destroy(bo_);
+ 	if (hnd_) {
+ 		native_handle_close(&hnd_->base);
+-		delete hnd_;
++		native_handle_delete(&hnd_->base);
+ 	}
+ 	if (reserved_region_addr_) {
+ 		munmap(reserved_region_addr_, reserved_region_size_);
 diff --git a/cros_gralloc/cros_gralloc_driver.cc b/cros_gralloc/cros_gralloc_driver.cc
 index e324bce..c9e4eeb 100644
 --- a/cros_gralloc/cros_gralloc_driver.cc

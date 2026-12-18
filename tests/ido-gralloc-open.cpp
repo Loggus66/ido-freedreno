@@ -5,7 +5,7 @@
 
 // None of these operations belongs on a cached open or a rejected name.
 extern "C" int __wrap_open(const char *, int, ...) { std::abort(); }
-extern "C" int native_handle_close(const native_handle_t *) { std::abort(); }
+void check_gralloc_lifetime();
 extern "C" int sync_wait(int, int) { std::abort(); }
 
 int main()
@@ -36,5 +36,6 @@ int main()
     if (gralloc_open(hw, &alloc) || !alloc || alloc != module.alloc.get() ||
         alloc->common.module != hw || !alloc->alloc || !alloc->free)
         return 5;
+    check_gralloc_lifetime();
     std::puts("gralloc0 rejects fb0 before and after initialization, gpu0 OK");
 }
