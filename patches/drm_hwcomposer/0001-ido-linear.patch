@@ -1,0 +1,196 @@
+diff --git a/Android.bp b/Android.bp
+index 85be0b5..03da144 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -136,3 +136,15 @@ filegroup {
+         "platform/platformmeson.cpp",
+     ],
+ }
++
++cc_library_shared {
++    name: "hwcomposer.ido",
++    defaults: ["hwcomposer.drm_defaults"],
++    whole_static_libs: ["drm_hwcomposer"],
++    cppflags: ["-DIDO_LINEAR"],
++    srcs: [
++        "platform/platformdrmgeneric.cpp",
++        "platform/platformminigbm.cpp",
++    ],
++    include_dirs: ["external/minigbm/cros_gralloc"],
++}
+diff --git a/compositor/drmdisplaycompositor.cpp b/compositor/drmdisplaycompositor.cpp
+index e6f6922..6184f8c 100644
+--- a/compositor/drmdisplaycompositor.cpp
++++ b/compositor/drmdisplaycompositor.cpp
+@@ -242,7 +242,7 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+   std::vector<DrmCompositionPlane> &comp_planes = display_comp
+                                                       ->composition_planes();
+   DrmDevice *drm = resource_manager_->GetDrmDevice(display_);
+-  uint64_t out_fences[drm->crtcs().size()];
++  int32_t out_fence = -1;
+ 
+   DrmConnector *connector = drm->GetConnectorForDisplay(display_);
+   if (!connector) {
+@@ -276,7 +276,7 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+   if (crtc->out_fence_ptr_property().id() != 0) {
+     ret = drmModeAtomicAddProperty(pset, crtc->id(),
+                                    crtc->out_fence_ptr_property().id(),
+-                                   (uint64_t)&out_fences[crtc->pipe()]);
++                                   (uint64_t)&out_fence);
+     if (ret < 0) {
+       ALOGE("Failed to add OUT_FENCE_PTR property to pset: %d", ret);
+       drmModeAtomicFree(pset);
+@@ -305,6 +305,8 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+     }
+   }
+ 
++  // AtomicAddProperty returns an index on success.
++  ret = 0;
+   for (DrmCompositionPlane &comp_plane : comp_planes) {
+     DrmPlane *plane = comp_plane.plane();
+     DrmCrtc *crtc = comp_plane.crtc();
+@@ -322,17 +324,19 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+       if (source_layers.size() > 1) {
+         ALOGE("Can't handle more than one source layer sz=%zu type=%d",
+               source_layers.size(), comp_plane.type());
+-        continue;
++        ret = -EINVAL;
++        break;
+       }
+ 
+       if (source_layers.empty() || source_layers.front() >= layers.size()) {
+-        ALOGE("Source layer index %zu out of bounds %zu type=%d",
+-              source_layers.front(), layers.size(), comp_plane.type());
++        ALOGE("Missing or invalid source layer for plane %d", plane->id());
++        ret = -EINVAL;
+         break;
+       }
+       DrmHwcLayer &layer = layers[source_layers.front()];
+       if (!layer.buffer) {
+         ALOGE("Expected a valid framebuffer for pset");
++        ret = -EINVAL;
+         break;
+       }
+       fb_id = layer.buffer->fb_id;
+@@ -393,12 +397,15 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+       if (fence_fd >= 0) {
+         int prop_id = plane->in_fence_fd_property().id();
+         if (prop_id == 0) {
+-          ALOGE("Failed to get IN_FENCE_FD property id");
+-          break;
++          // A test commit does not consume any buffers.
++          ret = test_only ? 0 : sync_wait(fence_fd, 3000);
++          if (ret < 0)
++            ret = -errno;
++        } else {
++          ret = drmModeAtomicAddProperty(pset, plane->id(), prop_id, fence_fd);
+         }
+-        ret = drmModeAtomicAddProperty(pset, plane->id(), prop_id, fence_fd);
+         if (ret < 0) {
+-          ALOGE("Failed to add IN_FENCE_FD property to pset: %d", ret);
++          ALOGE("Failed to synchronize plane: %d", ret);
+           break;
+         }
+       }
+@@ -486,7 +493,12 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+     }
+   }
+ 
+-  if (!ret) {
++  if (ret) {
++    drmModeAtomicFree(pset);
++    return ret;
++  }
++
++  {
+     uint32_t flags = DRM_MODE_ATOMIC_ALLOW_MODESET;
+     if (test_only)
+       flags |= DRM_MODE_ATOMIC_TEST_ONLY;
+@@ -502,6 +514,10 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+   if (pset)
+     drmModeAtomicFree(pset);
+ 
++  // Transfer ownership even if subsequent mode cleanup fails.
++  if (out_fence >= 0)
++    display_comp->set_out_fence(out_fence);
++
+   if (!test_only && mode_.needs_modeset) {
+     ret = drm->DestroyPropertyBlob(mode_.old_blob_id);
+     if (ret) {
+@@ -523,10 +539,6 @@ int DrmDisplayCompositor::CommitFrame(DrmDisplayComposition *display_comp,
+     mode_.needs_modeset = false;
+   }
+ 
+-  if (crtc->out_fence_ptr_property().id()) {
+-    display_comp->set_out_fence((int)out_fences[crtc->pipe()]);
+-  }
+-
+   return ret;
+ }
+ 
+diff --git a/platform/platformdrmgeneric.cpp b/platform/platformdrmgeneric.cpp
+index 1aa8160..b2a74cd 100644
+--- a/platform/platformdrmgeneric.cpp
++++ b/platform/platformdrmgeneric.cpp
+@@ -145,11 +145,13 @@ int DrmGenericImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
+     return ret;
+   }
+ 
++  ImportHandle(bo->gem_handles[0]);
+   for (int i = 1; i < HWC_DRM_BO_MAX_PLANES; i++) {
+     int fd = bo->prime_fds[i];
+     if (fd != 0) {
+       if (fd != bo->prime_fds[0]) {
+         ALOGE("Multiplanar FBs are not supported by this version of composer");
++        ReleaseHandle(bo->gem_handles[0]);
+         return -ENOTSUP;
+       }
+       bo->gem_handles[i] = bo->gem_handles[0];
+@@ -169,11 +171,10 @@ int DrmGenericImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
+ 
+   if (ret) {
+     ALOGE("could not create drm fb %d", ret);
++    ReleaseHandle(bo->gem_handles[0]);
+     return ret;
+   }
+ 
+-  ImportHandle(bo->gem_handles[0]);
+-
+   return ret;
+ }
+ 
+@@ -205,7 +206,12 @@ bool DrmGenericImporter::CanImportBuffer(buffer_handle_t handle) {
+   if (ret)
+     return false;
+ 
++#ifdef IDO_LINEAR
++  // Composite app layers with Mesa, then scan out the client target.
++  if (!(bo.usage & GRALLOC_USAGE_HW_FB) || bo.prime_fds[0] < 0)
++#else
+   if (bo.prime_fds[0] == 0)
++#endif
+     return false;
+ 
+   if (exclude_non_hwfb_ && !(bo.usage & GRALLOC_USAGE_HW_FB))
+diff --git a/platform/platformminigbm.cpp b/platform/platformminigbm.cpp
+index df195d3..45f6dce 100644
+--- a/platform/platformminigbm.cpp
++++ b/platform/platformminigbm.cpp
+@@ -46,10 +46,17 @@ Importer *Importer::CreateInstance(DrmDevice *drm) {
+ 
+ int DrmMinigbmImporter::ConvertBoInfo(buffer_handle_t handle,
+                                       hwc_drm_bo_t *bo) {
++#ifdef IDO_LINEAR
++  auto gr_handle = ido_handle(handle);
++  // Only one linear RGB plane goes to MDP5. Reject before PRIME import.
++  if (!ido_scanout(gr_handle))
++    return -EINVAL;
++#else
+   cros_gralloc_handle *gr_handle = (cros_gralloc_handle *)handle;
+   if (!gr_handle)
+     return -EINVAL;
+ 
++#endif
+   bo->width = gr_handle->width;
+   bo->height = gr_handle->height;
+   bo->hal_format = gr_handle->droid_format;
