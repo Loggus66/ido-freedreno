@@ -103,7 +103,9 @@ for a separately proven loader that already satisfies K10.
 3. Check observed addresses and the exported final DTB with
    `check-ido-handoff.py --wrapper-address`. The checker also covers the
    prefix against RAM, carveouts, release slots and /memreserve/. Use
-   the original standalone Image and its measured inner address. This
+   the original standalone Image and its measured inner address. K18
+   also rejects an exact /memreserve/ match with the wrapper. See
+   [the separate RAM and SMP checks](RAM-SMP.md). This
    check complements the package check. Neither proves EL, cache state,
    actual firmware entry, dynamic scratch use or spin-table fixups.
 4. Keep K10 and D01 blocked pending real evidence. If any prerequisite

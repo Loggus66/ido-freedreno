@@ -22,6 +22,36 @@ with curl. Offline verification and a clean extraction using cached
 responses passed. A truncated loader range was rejected. Kernel and
 Android sources are unchanged from the preceding pass.
 
+## RAM and CPU source review at 20091b4, 023c038 and 65414a9
+
+[Inputs, hashes and interpretation](RAM-SMP.md). Used the existing Linux
+6.1 Image and six compiled trees. No kernel overlay, Android source or
+bootloader was changed. The new download was the 5,447,424-byte source
+archive for lk2nd 23.1. With empty caches use the two documented fetch
+options first. Final repeat at 65414a9 used cached inputs.
+
+```bash
+export PYTHONPATH="$PWD/.tools/dt-schema"
+./scripts/check-inputs.sh
+python3 scripts/check-ido-stock.py
+python3 scripts/check-ido-aboot.py
+python3 scripts/test-ido-kernel.py
+python3 scripts/test-ido-wrapper.py
+python3 scripts/test-ido-fixups.py
+python3 scripts/check-ido-lk2nd.py
+python3 scripts/test-ido-handoff.py
+```
+
+All passed on the host. The RAM model used synthetic SMEM entries and
+the experimental BoardConfig command line. The stock model reproduced
+seven missing release properties per DTB. The lk2nd descriptor and
+all CPU references were checked. Missing reservation and fixed RMTFS
+conflict were rejected separately. The opt-in dedicated-page model
+passed on six temporary FDTs and rejected the negative cases. A new
+K15 regression rejects a reservation exactly covering the wrapper.
+The earlier raw K14 alignment failure is still expected. No device,
+full bootloader build, Android integration or physical SMP test ran.
+
 ## Optional stock loader wrapper at 7d6bca2 and 95aa312
 
 [Reproduction, source constraints and hashes](WRAPPER.md). Existing

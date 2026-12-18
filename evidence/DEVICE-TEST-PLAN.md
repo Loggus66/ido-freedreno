@@ -43,6 +43,14 @@ independently. Record the physical wrapper entry and the inner Image
 entry after the branch. For every path the physical Image start minus
 text_offset must be divisible by 0x200000. Select one proven DTB.
 
+Apply the [K16–K18 review](RAM-SMP.md) before trusting these fixups.
+Record SMEM version and exported banks independently. Compare each
+64-bit start and size against the final /memory reg. Confirm the
+expanded bootargs and check for truncation. For lk2nd identify the
+exact SoC and board match, SCM interface and PSCI response. Stop if
+the loader would use RMTFS. A reviewed dedicated page must remain free
+through decompression, SMP initialization, modem startup and hotplug.
+
 Capture the exact Linux 6.1 FDT after final bootloader fixups through
 the reviewed loader debug/export facility. Record boot MPIDR independently
 from the loader trace. Neither the downstream live tree nor a decompiled
@@ -54,6 +62,12 @@ case "${IDO_PACKAGING:?set aboot-wrapper or reviewed-plain}" in
   reviewed-plain) extra=() ;;
   *) exit 1 ;;
 esac
+# Only for the independently reviewed 23.1 path with a dedicated page.
+if [[ ${IDO_CPU_PATH:?choose lk2nd-23.1 or other-reviewed} == lk2nd-23.1 ]]; then
+  extra+=(--lk2nd-spin-base "${SPIN_PA:?measured dedicated page start}")
+elif [[ $IDO_CPU_PATH != other-reviewed ]]; then
+  exit 1
+fi
 python3 scripts/check-ido-handoff.py \
   "${extra[@]}" \
   --boot-mpidr "${BOOT_MPIDR:?use measured MPIDR}" \
@@ -76,7 +90,11 @@ Verify RAM sizes against the real SKU, dynamic allocations, splash, TZ,
 modem, kernel, initrd and DTB placement. Check the reserved spin code,
 zeroed and aligned 64-bit release slots and little-endian wait protocol
 in the loader. Shared slots require a verified secondary holding pen.
-Changed maps or CPU methods require a fresh review.
+Changed maps or CPU methods require a fresh review. For lk2nd 23.1
+verify the slot at page offset 0x88 for all eight CPUs, the spin code
+at page start and each core reaching the correct holding pen. Require
+loader evidence and per-CPU boot logs. The presence of properties alone
+cannot prove CPU bring-up. Keep K10 open if evidence is unavailable.
 
 Review [engineering limits](STAGE1.md) with instrumentation before load.
 Measure GPIO97/98, reset, bias polarity and delay, PWM and DSI clocks.

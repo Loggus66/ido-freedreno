@@ -18,6 +18,17 @@ Its packer expects zero text_offset and flags 0xa. Do not apply it to
 an earlier Image with a different placement contract. No 5.4 build or
 second stage was tested.
 
+## Memory and CPU contract across versions
+
+[K16–K18](RAM-SMP.md) trace SMEM version-dependent cell encoding,
+the conditional lk2nd 23.1 spin table and the RMTFS conflict. The
+dedicated-page model relies on Linux 6.1 drivers/of/fdt.c reservation
+ordering, a 4 KiB page and arch/arm64/kernel/smp_spin_table.c. Recheck
+each candidate kernel's cell decoding, early reservations, CPU operations,
+holding pen and cache maintenance. The stock qcom,arm-cortex-acc method
+does not directly map to a Linux 6.1 DT CPU operation. No real release
+address or 5.4 implementation is supplied.
+
 ## Directly verified 6.1 anchors
 
 - `work/linux/Makefile`: `VERSION = 6`, `PATCHLEVEL = 1`, `SUBLEVEL = 0`.

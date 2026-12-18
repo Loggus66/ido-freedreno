@@ -31,6 +31,11 @@ the current Image alignment requirement. Stop before direct boot.
 Image. Offline packaging, synthetic Android v0 and memory coverage checks
 passed. The device panel, installed firmware and final addresses remain unknown.
 
+[K16–K18](RAM-SMP.md) modeled the stock SMEM v1 memory updates on all
+six trees. Seven secondary release addresses were still missing per tree.
+The lk2nd 23.1 fallback would use modem memory. A dedicated-page check
+passed on synthetic trees only. No physical reservation was added.
+
 ## File policy
 
 Only the experimental product excludes the two vendor EGL directories.

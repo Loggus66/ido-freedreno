@@ -174,3 +174,7 @@ validated second stage, before boot tests. Preserve the stock loader and
 [K15](WRAPPER.md) subsequently added an optional aligned packaging path.
 The unwrapped K14 regression remains intentional. Its success confirms
 the direct placement problem.
+
+[K16](RAM-SMP.md) follows the SMEM export and /chosen writes in detail.
+K17 and K18 compare lk2nd and test a separate spin-table reservation
+on temporary copies. No address has been selected for hardware.
