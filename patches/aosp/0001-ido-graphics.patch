@@ -1,0 +1,149 @@
+--- a/device/xiaomi/ido/BoardConfig.mk
++++ b/device/xiaomi/ido/BoardConfig.mk
+@@ -86,8 +86,22 @@
+ 
+ # Kernel
+ BOARD_KERNEL_IMAGE_NAME := Image.gz-dtb
++ifeq ($(IDO_FREEDRENO),true)
++BOARD_GPU_DRIVERS := freedreno
++BOARD_USES_DRM_GRALLOC := false
++TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS :=
++TARGET_CONTINUOUS_SPLASH_ENABLED := false
++TARGET_KERNEL_SOURCE := kernel/xiaomi/ido-mainline
++TARGET_KERNEL_CONFIG := ido_freedreno_defconfig
++TARGET_KERNEL_VERSION := 6.1
++# One externally verified Image.gz + one selected DTB. Never append all six.
++TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/ido-6.1-Image.gz-dtb
++BOARD_KERNEL_CMDLINE := console=ttyMSM0,115200n8 androidboot.console=ttyMSM0 androidboot.hardware=qcom androidboot.bootdevice=7824900.mmc firmware_class.path=/vendor/firmware
++BOARD_SEPOLICY_DIRS += $(DEVICE_PATH)/freedreno/sepolicy
++else
+ TARGET_KERNEL_SOURCE := kernel/xiaomi/msm8916
+ TARGET_KERNEL_CONFIG := ido_defconfig
++endif
+ BOARD_KERNEL_TAGS_OFFSET := 0x00000100
+ BOARD_RAMDISK_OFFSET     := 0x02000000
+ 
+--- a/device/cyanogen/msm8916-common/msm8916.mk
++++ b/device/cyanogen/msm8916-common/msm8916.mk
+@@ -76,9 +76,13 @@
+ TARGET_BOOTANIMATION_HALF_RES := true
+ 
+ # Display
+-PRODUCT_PACKAGES += \
+-    gralloc.msm8916 \
+-    hwcomposer.msm8916 \
++ifeq ($(IDO_FREEDRENO),true)
++include device/xiaomi/ido/freedreno/product.mk
++else
++PRODUCT_PACKAGES += gralloc.msm8916 hwcomposer.msm8916
++endif
++
++PRODUCT_PACKAGES += \
+     libgenlock \
+     libtinyxml \
+     memtrack.msm8916
+@@ -219,9 +223,11 @@
+     $(LOCAL_PATH)/configs/privapp-permissions-qti.xml:system/etc/permissions/privapp-permissions-qti.xml \
+     $(LOCAL_PATH)/configs/Google.xml:system/vendor/etc/permissions/Google.xml
+ 
++ifneq ($(IDO_FREEDRENO),true)
+ ifeq ($(TARGET_BOARD_PLATFORM_VARIANT),msm8939)
+ PRODUCT_COPY_FILES += \
+     frameworks/native/data/etc/android.hardware.opengles.aep.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.opengles.aep.xml
++endif
+ endif
+ 
+ # Power
+--- a/device/xiaomi/ido/device.mk
++++ b/device/xiaomi/ido/device.mk
+@@ -86,9 +86,11 @@
+     android.hardware.ir@1.0-impl
+ 
+ # Display
++ifneq ($(IDO_FREEDRENO),true)
+ PRODUCT_PACKAGES += \
+     copybit.msm8916 \
+     vendor.display.config@1.0-vendor
++endif
+ 
+ # Fingerprint
+ PRODUCT_COPY_FILES += \
+--- a/device/xiaomi/ido/vendor_prop.mk
++++ b/device/xiaomi/ido/vendor_prop.mk
+@@ -19,7 +19,7 @@
+     sys.vendor.shutdown.waittime=500 \
+     ro.build.shutdown_timeout=0 \
+     ro.frp.pst=/dev/block/bootdevice/by-name/frp \
+-    ro.opengles.version=196610 \
++    ro.opengles.version=$(if $(filter true,$(IDO_FREEDRENO)),196608,196610) \
+     vendor.qcom.bluetooth.soc=pronto \
+     af.fast_track_multiplier=1 \
+     vendor.audio_hal.period_size=192 \
+--- a/device/cyanogen/msm8916-common/system_prop_msm8939.mk
++++ b/device/cyanogen/msm8916-common/system_prop_msm8939.mk
+@@ -1,6 +1,6 @@
+ # Display
+ PRODUCT_PROPERTY_OVERRIDES += \
+-    ro.opengles.version=196610
++    ro.opengles.version=$(if $(filter true,$(IDO_FREEDRENO)),196608,196610)
+ 
+ # Perf
+ PRODUCT_PROPERTY_OVERRIDES += \
+--- a/vendor/xiaomi/ido/ido-vendor.mk
++++ b/vendor/xiaomi/ido/ido-vendor.mk
+@@ -58,6 +58,7 @@
+     vendor/xiaomi/ido/proprietary/vendor/lib64/hw/consumerir.msm8916.so:$(TARGET_COPY_OUT_VENDOR)/lib64/hw/consumerir.msm8916.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/sensors.ido.so:$(TARGET_COPY_OUT_VENDOR)/lib64/sensors.ido.so \
+     vendor/xiaomi/ido/proprietary/vendor/bin/mm-pp-daemon:$(TARGET_COPY_OUT_VENDOR)/bin/mm-pp-daemon \
++    $(if $(filter true,$(IDO_FREEDRENO)),,\
+     vendor/xiaomi/ido/proprietary/vendor/lib/egl/eglSubDriverAndroid.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/eglSubDriverAndroid.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/egl/eglsubAndroid.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/eglsubAndroid.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/egl/libEGL_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/libEGL_adreno.so \
+@@ -71,7 +72,7 @@
+     vendor/xiaomi/ido/proprietary/vendor/lib/egl/libRBEGL_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/libRBEGL_adreno.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/egl/libRBGLESv1_CM_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/libRBGLESv1_CM_adreno.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/egl/libRBGLESv2_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/libRBGLESv2_adreno.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib/egl/libq3dtools_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/libq3dtools_adreno.so \
++    vendor/xiaomi/ido/proprietary/vendor/lib/egl/libq3dtools_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib/egl/libq3dtools_adreno.so) \
+     vendor/xiaomi/ido/proprietary/vendor/lib/hw/sound_trigger.primary.msm8916.so:$(TARGET_COPY_OUT_VENDOR)/lib/hw/sound_trigger.primary.msm8916.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/lib-imscamera.so:$(TARGET_COPY_OUT_VENDOR)/lib/lib-imscamera.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib/libC2D2.so:$(TARGET_COPY_OUT_VENDOR)/lib/libC2D2.so \
+@@ -164,6 +165,7 @@
+     vendor/xiaomi/ido/proprietary/vendor/lib/soundfx/libqcvirt.so:$(TARGET_COPY_OUT_VENDOR)/lib/soundfx/libqcvirt.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/com.quicinc.cne.api@1.0.so:$(TARGET_COPY_OUT_VENDOR)/lib64/com.quicinc.cne.api@1.0.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/com.quicinc.cne.constants@1.0.so:$(TARGET_COPY_OUT_VENDOR)/lib64/com.quicinc.cne.constants@1.0.so \
++    $(if $(filter true,$(IDO_FREEDRENO)),,\
+     vendor/xiaomi/ido/proprietary/vendor/lib64/egl/eglSubDriverAndroid.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/eglSubDriverAndroid.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/egl/eglsubAndroid.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/eglsubAndroid.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/egl/libEGL_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/libEGL_adreno.so \
+@@ -176,7 +178,7 @@
+     vendor/xiaomi/ido/proprietary/vendor/lib64/egl/libRBEGL_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/libRBEGL_adreno.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/egl/libRBGLESv1_CM_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/libRBGLESv1_CM_adreno.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/egl/libRBGLESv2_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/libRBGLESv2_adreno.so \
+-    vendor/xiaomi/ido/proprietary/vendor/lib64/egl/libq3dtools_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/libq3dtools_adreno.so \
++    vendor/xiaomi/ido/proprietary/vendor/lib64/egl/libq3dtools_adreno.so:$(TARGET_COPY_OUT_VENDOR)/lib64/egl/libq3dtools_adreno.so) \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/libC2D2.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libC2D2.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/libCB.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libCB.so \
+     vendor/xiaomi/ido/proprietary/vendor/lib64/libOpenCL.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libOpenCL.so \
+--- a/device/cyanogen/msm8916-common/rootdir/etc/init.qcom.rc
++++ b/device/cyanogen/msm8916-common/rootdir/etc/init.qcom.rc
+@@ -200,6 +200,9 @@
+     chown system graphics /sys/class/graphics/fb0/modes
+     chmod 0664 /sys/class/graphics/fb0/modes
+ 
++on boot && property:ro.hardware.egl=mesa
++    restorecon_recursive /dev/dri
++
+ service irsc_util /system/vendor/bin/irsc_util "/system/vendor/etc/sec_config"
+     class main
+     user root
+--- a/device/cyanogen/msm8916-common/rootdir/etc/ueventd.qcom.rc
++++ b/device/cyanogen/msm8916-common/rootdir/etc/ueventd.qcom.rc
+@@ -271,3 +271,7 @@
+ 
+ /dev/block/platform/soc.0/7824900.sdhci/by-name/frp           0600    system     system
+ /dev/block/platform/soc.0/7824900.sdhci/by-name/config        0600    system     system
++
++# The primary DRM node belongs to the compositor. Render clients use renderD128.
++/dev/dri/card0            0660   system     graphics
++/dev/dri/renderD128       0666   root       graphics
