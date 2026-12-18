@@ -110,7 +110,7 @@ def check_payloads(args, blob, cells, ram, fixed, reserved, slots):
                 f'{label} overlaps a release slot')
         for a, b in reserved:
             # A loader may explicitly reserve the FDT or initrd itself.
-            if label != 'Image' and (lo, hi) == (a, b):
+            if label in ('FDT', 'initrd') and (lo, hi) == (a, b):
                 continue
             require(hi <= a or b <= lo, f'{label} overlaps /memreserve/, review ownership')
         checked[label] = (lo, hi)
@@ -146,8 +146,23 @@ def check(path, args):
         for prop in ('#address-cells', '#size-cells'):
             require(cells(node, prop) == [2], 'unexpected cell count on ' + node)
     fixed = []
+    spin = None
     for name in read('-l', path, '/reserved-memory'):
         node = '/reserved-memory/' + name
+        if args.lk2nd_spin_base is not None and name.split('@')[0] == 'spin-table':
+            # Optional, independently approved page only. lk2nd looks up the
+            # node by name even if disabled. Reject duplicates and other owners.
+            base = args.lk2nd_spin_base
+            require(spin is None and name == f'spin-table@{base:x}' and active(node),
+                    'unexpected dedicated spin-table node')
+            require(0 < base < 1 << 32 and base % 4096 == 0, 'bad spin-table page alignment')
+            spin = (base, base + 4096)
+            require(list(ranges(node)) == [spin], 'wrong dedicated spin-table range')
+            # Linux 6.1 reserves the header ranges first. A duplicate no-map
+            # reservation can fail with -EBUSY in drivers/of/fdt.c.
+            require(set(read('-p', path, node)) <= {'reg', 'status', 'phandle', 'linux,phandle'},
+                    'review dedicated spin-table properties')
+            continue
         if active(node):
             require('no-map' in read('-p', path, node), 'review mapped reservation ' + name)
             fixed.extend(ranges(node))
@@ -167,6 +182,12 @@ def check(path, args):
     blob = path.read_bytes()
     reserved = list(memreserve(blob))
     merge(reserved)  # Check for overlaps without collapsing adjacent reservations.
+    if args.lk2nd_spin_base is not None:
+        require(spin is not None, 'missing dedicated spin-table node')
+        lo, hi = spin
+        require(spin in reserved, 'missing exact spin-table /memreserve/')
+        require(any(a <= lo and hi <= b for a, b in ram), 'spin-table page outside RAM')
+        require(all(hi <= a or b <= lo for a, b in fixed), 'spin-table page in firmware carveout')
     slots = set()
     seen = set()
     for name in read('-l', path, '/cpus'):
@@ -176,7 +197,7 @@ def check(path, args):
         cpu, = cells(node, 'reg')
         require(cpu not in seen and cpu in CPUS, 'unexpected CPU ' + name)
         seen.add(cpu)
-        if cpu == args.boot_mpidr:
+        if cpu == args.boot_mpidr and spin is None:
             continue
         require(get(node, 'enable-method', 's') == ['spin-table'], 'review enable-method ' + name)
         release = cells(node, 'cpu-release-addr')
@@ -185,6 +206,8 @@ def check(path, args):
             continue
         addr = u64(release)
         require(addr and addr % 8 == 0, 'bad release address on ' + name)
+        if spin is not None:
+            require(addr == spin[0] + 0x88, 'wrong lk2nd 23.1 shared slot on ' + name)
         slots.add(addr)
         for label, regions in [('RAM', ram), ('/memreserve/', reserved)]:
             require(any(a <= addr and addr + 8 <= b for a, b in regions), name + ' outside ' + label)
@@ -205,10 +228,13 @@ if __name__ == '__main__':
     parser.add_argument('--kernel-address', type=lambda s: int(s, 0), help='final decompressed Image address')
     parser.add_argument('--wrapper-address', type=lambda s: int(s, 0),
                         help='stock aboot wrapper start, with --kernel-address at the inner Image')
+    parser.add_argument('--lk2nd-spin-base', type=lambda s: int(s, 0),
+                        help='check a dedicated lk2nd 23.1 spin-table page at this observed address')
     parser.add_argument('--fdt-address', type=lambda s: int(s, 0), help='physical FDT address passed in x0')
     args = parser.parse_args()
     placement = [v is not None for v in (args.image, args.kernel_address, args.fdt_address)]
-    if (any(placement) or args.wrapper_address is not None) and (not all(placement) or args.layout_only):
+    specific = args.wrapper_address is not None or args.lk2nd_spin_base is not None
+    if (any(placement) or specific) and (not all(placement) or args.layout_only):
         parser.error('use --image, --kernel-address and --fdt-address together without --layout-only')
     failed = False
     for path in args.dtb:

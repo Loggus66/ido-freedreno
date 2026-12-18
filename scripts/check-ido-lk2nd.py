@@ -84,14 +84,46 @@ def spin_offset(archive):
     return offset
 
 
-def reject(dt, path, reason):
+def check(dt, path, reason=None, extra=()):
     path.write_bytes(dt.as_bytearray())
     result = subprocess.run([sys.executable, ROOT / 'scripts/check-ido-handoff.py',
-                             '--boot-mpidr', '0x100', path], text=True, capture_output=True)
-    assert result.returncode == 1 and reason in result.stderr, result.stderr
+                             '--boot-mpidr', '0x100', *extra, path], text=True, capture_output=True)
+    if reason:
+        assert result.returncode == 1 and reason in result.stderr, result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
 
 
-def compare(file, desc, offset, tmp):
+def dedicated(dt, path, image, offset, base, *, negatives=False, conflict=None):
+    # This address is an artificial test input, never a choice for the board.
+    props = ['--image', image, '--kernel-address', '0x80000000', '--fdt-address', '0x81e00000']
+    args = [*props, '--lk2nd-spin-base', hex(base)]
+    dt.resize(dt.totalsize() + 2048)
+    chosen = dt.path_offset('/chosen')
+    dt.setprop_u32(chosen, 'linux,initrd-start', 0x82000000)
+    dt.setprop_u32(chosen, 'linux,initrd-end', 0x82800000)
+    for cpu in (0, 1, 2, 3, 0x100, 0x101, 0x102, 0x103):
+        dt.setprop_u64(dt.path_offset(f'/cpus/cpu@{cpu:x}'), 'cpu-release-addr', base + offset)
+    node = dt.add_subnode(dt.path_offset('/reserved-memory'), f'spin-table@{base:x}')
+    dt.setprop(node, 'reg', struct.pack('>QQ', base, 4096))
+    if negatives:
+        check(dt, path, 'missing exact spin-table /memreserve/', args)
+    libfdt.check_err(libfdt.fdt_add_mem_rsv(dt._fdt, base, 4096))
+    if conflict:
+        check(dt, path, conflict, args)
+        return
+    check(dt, path, extra=args)
+    if negatives:
+        check(dt, path, 'review mapped reservation', props)
+        check(dt, path, 'unexpected dedicated spin-table node', [*props, '--lk2nd-spin-base', '0x81100000'])
+        dt.setprop(node, 'no-map', b'')
+        check(dt, path, 'review dedicated spin-table properties', args)
+        dt.delprop(node, 'no-map')
+        dt.setprop_u64(dt.path_offset('/cpus/cpu@1'), 'cpu-release-addr', base + offset + 8)
+        check(dt, path, 'wrong lk2nd 23.1 shared slot', args)
+
+
+def compare(file, desc, offset, tmp, negatives):
     dt = libfdt.Fdt(file.read_bytes())
     assert dt.getprop(0, 'qcom,board-id') == desc.getprop(0, 'qcom,board-id')
     assert dt.getprop(0, 'qcom,msm-id') == struct.pack('>6I', 239, 0x30000, 241, 0x30000, 263, 0x30000)
@@ -123,11 +155,20 @@ def compare(file, desc, offset, tmp):
             target = dt.node_offset_by_phandle(dt.getprop(cpu, key).as_uint32())
             assert dt.getprop(target, 'reg') == struct.pack('>II', addr, 0x1000)
         dt.setprop_u64(cpu, 'cpu-release-addr', slot)
-    reject(dt, tmp / 'mock.dtb', 'outside /memreserve/')
+    path = tmp / 'mock.dtb'
+    check(dt, path, 'outside /memreserve/')
+    image = file.parents[2] / 'Image'
+    dedicated(libfdt.Fdt(dt.as_bytearray()), path, image, offset, 0x81000000, negatives=negatives)
+    if negatives:
+        for base, reason in [(start, 'spin-table page in firmware carveout'),
+                             (0x80200000, 'Image overlaps a release slot'),
+                             (0x81e00000, 'FDT overlaps a release slot'),
+                             (0x82000000, 'initrd overlaps a release slot')]:
+            dedicated(libfdt.Fdt(dt.as_bytearray()), path, image, offset, base, conflict=reason)
     # Adding a reservation alone cannot transfer ownership of modem memory.
     libfdt.check_err(libfdt.fdt_add_mem_rsv(dt._fdt, start, 256))
-    reject(dt, tmp / 'mock.dtb', 'in firmware carveout')
-    print(name, f'8 CPU references checked. RMTFS slot {slot:#x} rejected twice.')
+    check(dt, path, 'in firmware carveout')
+    print(name, f'8 CPUs checked. RMTFS slot {slot:#x} rejected twice. Synthetic page OK.')
 
 
 def main():
@@ -144,7 +185,7 @@ def main():
             desc = descriptor(archive, tmp)
             offset = spin_offset(archive)
         for file in trees:
-            compare(file, desc, offset, tmp)
+            compare(file, desc, offset, tmp, negatives=file == trees[0])
     print('lk2nd 23.1 source and synthetic DT checks only. K10 remains blocked.')
 
 

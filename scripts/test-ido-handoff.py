@@ -82,12 +82,18 @@ with tempfile.TemporaryDirectory() as tmp:
     put('/chosen', 'linux,initrd-start', '0', f'{ramdisk:x}')
 
     # A carveout entirely below the aligned Image still conflicts with the wrapper.
-    prefix_conflict = Path(tmp) / 'prefix-reserved.dtb'
     dts = subprocess.check_output(['dtc', '-q', '-I', 'dtb', '-O', 'dts', mock], text=True)
-    dts = dts.replace('/dts-v1/;', '/dts-v1/;\n/memreserve/ 0x80100000 0x1000;', 1)
-    subprocess.run(['dtc', '-q', '-I', 'dts', '-O', 'dtb', '-o', prefix_conflict, '-'],
-                   input=dts, text=True, check=True)
-    wrapped('wrapper overlaps /memreserve/', tree=prefix_conflict)
+
+    def reserved_copy(address, size):
+        tree = Path(tmp) / 'reserved.dtb'
+        extra = f'/memreserve/ {address:#x} {size:#x};'
+        source = dts.replace('/dts-v1/;', '/dts-v1/;\n' + extra, 1)
+        subprocess.run(['dtc', '-q', '-I', 'dts', '-O', 'dtb', '-o', tree, '-'],
+                       input=source, text=True, check=True)
+        return tree
+
+    for address, size in [(0x80100000, 0x1000), (0x80080000, 0x180000)]:
+        wrapped('wrapper overlaps /memreserve/', tree=reserved_copy(address, size))
     placement('Image overlaps a release slot', kernel=0x81000000)
     placement('Image overlaps /memreserve/', kernel=0x81200000)
     placement('bad FDT size or alignment', fdt=0x81e00001)
