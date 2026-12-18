@@ -24,7 +24,7 @@ REA registration is optional for source-only work; `docs/ENVIRONMENT.md` provide
 
 Linux 6.1 is this package's mainline reference target. It does not replace the production plan of finishing source replacements on downstream 3.10 and then moving through staged 5.4+ kernels. The final handoff must identify version-dependent work for 5.4+; no direct flash or unmodified cross-version patch application is implied.
 
-For the owner's initial baseline commit, repository-scoped write access, and the agent's commit/push procedure, read `docs/GIT-HANDOFF.md`. The recommended delivery is a `freedreno-6.1` result branch for owner review, not a direct push to `main`.
+For the owner's initial baseline commit, repository-scoped write access, and the agent's commit/push procedure, read `docs/GIT-HANDOFF.md`. The recommended delivery is a `freedreno-6.1` result branch for owner review, not a direct push to `master`.
 
 ## Repository map
 

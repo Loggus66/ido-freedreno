@@ -22,6 +22,7 @@ This records preparation of the handoff repository, not implementation or physic
 
 - Rizin 0.9.1 built successfully from pinned commit `c3a90e9226d977f58f4e9c75f78fa6b07afe13c7` and installed under the ignored local tool directory. Temporary local Meson/Ninja packages were used so the preparation host's system packages remained unchanged.
 - A fresh `install-tools.sh --all` invocation then passed, confirming the completed Node/REA/JDK/Ghidra/Rizin installation and the final script state.
+- The separate system-package route was inspected without replacing the pinned tool: Debian 13's RizinOrg OBS repository supplies `/usr/bin/rizin` 0.8.2-1, and its public `Release.key` fingerprint is `D40A 4741 F581 F612 2C23 24E4 B8E4 03CB 8BC7 DC50`. The OBS index and direct `Release` check showed no `xUbuntu_26.04` repository (HTTP 404), so no OBS package installation or repository change was made for the Kubuntu target. The pinned 0.9.1 source build remains the recommended route.
 - `rea execute-rizin-command <libGLESv2_adreno.so> iI --json` completed with Rizin 0.9.1, identified a 64-bit ARM AArch64 Android ELF, and reported the same artifact SHA-256 before and after analysis. Evidence ID: `ev_e56ec7b66a63cd190c2cfab9c0d9028e0f5e1b3b0a28dae6faea6621a6778379`; the compact result is retained as `rea-rizin-info.json`. Rizin's stripped-shared-object entrypoint warning is retained in that Evidence and is not treated as a successful-entrypoint claim.
 
 ## Deliberately not run here

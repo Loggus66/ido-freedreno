@@ -94,7 +94,30 @@ Ghidra 12.2 has documented switch-analysis limitations, including an AArch64 byt
 
 ### Rizin and other free utilities
 
-The script builds Rizin `v0.9.1` from commit `c3a90e9226d977f58f4e9c75f78fa6b07afe13c7` and `scripts/env.sh` sets `REA_RIZIN_COMMAND`. GNU binutils, pwntools/pyelftools, and binwalk cover the other relevant free REA routes. Cutter is unnecessary for this headless task and is deliberately excluded from the download budget.
+The recommended installation builds Rizin `v0.9.1` from commit `c3a90e9226d977f58f4e9c75f78fa6b07afe13c7` and `scripts/env.sh` sets `REA_RIZIN_COMMAND`. This produces a native binary without relying on a distro Rizin package. GNU binutils, pwntools/pyelftools, and binwalk cover the other relevant free REA routes. Cutter is unnecessary for this headless task and is deliberately excluded from the download budget.
+
+The Debian/Ubuntu dependency installer deliberately does not add an unverified third-party repository or install an unpinned `rizin` package. Use `./scripts/install-tools.sh --rizin` on Kubuntu 26.04.
+
+#### Optional RizinOrg OBS binary package on Debian 13
+
+The preparation host's `/etc/apt/sources.list.d/home:RizinOrg.list` points to the RizinOrg openSUSE Build Service (OBS) project. Its Debian 13 repository currently supplies `rizin 0.8.2-1`; `/usr/bin/rizin` was run to confirm that package version. This is **not** the pinned 0.9.1 configuration validated above.
+
+For Debian 13 only, the repository can be added with a repository-specific signing key and HTTPS:
+
+```bash
+sudo install -d -m 0755 /usr/share/keyrings
+curl --fail --location --silent --show-error \
+  https://download.opensuse.org/repositories/home:/RizinOrg/Debian_13/Release.key \
+  | sudo tee /usr/share/keyrings/home_RizinOrg.asc >/dev/null
+echo 'deb [signed-by=/usr/share/keyrings/home_RizinOrg.asc] https://download.opensuse.org/repositories/home:/RizinOrg/Debian_13/ /' \
+  | sudo tee /etc/apt/sources.list.d/home:RizinOrg.list
+sudo apt update
+sudo apt install rizin
+```
+
+The fetched public key identifies `home:RizinOrg OBS Project <home:RizinOrg@build.opensuse.org>` with fingerprint `D40A 4741 F581 F612 2C23 24E4 B8E4 03CB 8BC7 DC50` and expiry 2028-04-04. Verify the key and repository before installing packages. To intentionally use this system package with REA, set `REA_RIZIN_COMMAND="$(command -v rizin)"`, run `rizin -v`, and record the different version in evidence; do not carry over 0.9.1 test claims.
+
+The OBS project index currently has targets through `xUbuntu_25.10`, but **no `xUbuntu_26.04` target**; its `xUbuntu_26.04/Release` URL returns HTTP 404. Do not install Debian 13 or older-Ubuntu binaries on Kubuntu 26.04. Until an exact `xUbuntu_26.04` repository exists and has been reviewed, the pinned source build is the supported installation route. If that target appears later, substitute it in both OBS URLs only after checking its `Release`, key, package version, and dependencies.
 
 ## 4. Register REA or use the CLI
 
@@ -176,3 +199,4 @@ Official tool references used for these instructions:
 - [REA reverse-engineering integrations](https://github.com/morluto/rea/blob/main/docs/reverse-engineering-tools.md)
 - [Ghidra release](https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.2_build)
 - [Rizin](https://github.com/rizinorg/rizin)
+- [RizinOrg OBS binary packages](https://download.opensuse.org/repositories/home:/RizinOrg/)

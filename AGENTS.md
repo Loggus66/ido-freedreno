@@ -43,7 +43,7 @@ Run from the repository root:
 # Debian/Ubuntu only; installs host/cross build dependencies, not Android source.
 ./scripts/install-debian-deps.sh
 
-# Installs pinned local Node.js, REA, JDK, Ghidra, and Rizin under .tools/.
+# Installs pinned local Node.js, REA, JDK, Ghidra, and source-built Rizin under .tools/.
 # Use --rea or --ghidra instead of --all when a smaller staged install is needed.
 ./scripts/install-tools.sh --all
 source scripts/env.sh
@@ -86,7 +86,7 @@ Each patch directory needs an application command and baseline commit in its evi
 
 ## Git delivery
 
-Follow `docs/GIT-HANDOFF.md`. The owner should publish the initial bootstrap baseline and provide repository-scoped write access before you start. Work on `freedreno-6.1`, use a repository-local agent identity, and make logical reviewed commits. Push that branch with `git push -u origin freedreno-6.1`; do not push directly to `main`, force-push, rewrite the baseline, or create tags/releases without explicit owner authorization.
+Follow `docs/GIT-HANDOFF.md`. The owner should publish the initial bootstrap baseline and provide repository-scoped write access before you start. Work on `freedreno-6.1`, use a repository-local agent identity, and make logical reviewed commits. Push that branch with `git push -u origin freedreno-6.1`; do not push directly to `master`, force-push, rewrite the baseline, or create tags/releases without explicit owner authorization.
 
 Never commit credentials or generated tools/work/output trees. If a baseline or write-capable remote is missing, continue the authorized source work, preserve local commits, and report the delivery blocker rather than claiming a push. Final reporting must include the branch, final SHA, commit range, worktree state, tests, and remaining untested behavior.
 
