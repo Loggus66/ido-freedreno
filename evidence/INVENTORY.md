@@ -141,7 +141,8 @@ end to end. A linear UI path gives no evidence about proprietary YUV paths.
   policy, neverallows, init restorecon and DRM master ownership in enforcing
   mode. The shared rc files also contain the node rules in rollback mode.
   They have no intended target on the stock KGSL kernel. The init action
-  itself requires ro.hardware.egl=mesa.
+  itself requires ro.hardware.egl=mesa and is now installed only in the
+  experiment. See [A09–A11](DISPLAY-SPLIT.md) for both HAL candidates.
 
 See [A06–A08](ANDROID-LEGACY.md) for the conditional Composer framebuffer
 adapter, the gralloc0 open fix, memtrack parser and surviving display

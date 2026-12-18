@@ -6,6 +6,37 @@ Fetched Linux 6.1 (archive SHA-256 2ca1f17051a430f6fed1196e4952717507171acfd97d9
 minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and drm_hwcomposer
 e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
 
+## A09–A11 · ceac692 and 155f572
+
+Use the A06 and K19 source caches and work/linux. On an empty provider
+cache pass --fetch once to check-ido-providers.py. The 19 pinned sources
+total 73,222 bytes. See [the findings](DISPLAY-SPLIT.md) and [patch
+order](DEVICE-TEST-PLAN.md). Replace the earlier AOSP patch on a clean
+snapshot. Keep the existing Linux and Mesa builds.
+
+```bash
+set -eo pipefail
+source work/local-env
+export PYTHONPATH=$PWD/.tools/dt-schema PYTHONDONTWRITEBYTECODE=1
+ulimit -c 0
+./scripts/check-inputs.sh
+IDO_FREEDRENO=true python3 scripts/test-ido-integration.py
+python3 scripts/check-ido-legacy.py
+python3 scripts/check-ido-providers.py
+python3 scripts/check-ido-boot.py
+python3 scripts/test-ido-fixups.py
+python3 scripts/test-ido-kernel.py
+```
+
+All passed on 155f572. Four explicit Make combinations and two unset
+controls, 27 versus 0 EGL entries, 41 retained copies, five negative
+configurations, 35 legacy references, two memtrack parsers, 19 provider
+references, six negative module path controls, 14 boot references and
+six DTBs. Initial CAF test data used literal backslashes in place of
+line endings and failed the unaccounted size assertion. Correcting only
+the fixture reproduced the expected totals. The binaries are temporary.
+No merged Android, actual module paths, boot or hardware test.
+
 ## A06–A08 · 42c387f and 91c29a4
 
 [Findings and physical limits](ANDROID-LEGACY.md). Use the same ignored

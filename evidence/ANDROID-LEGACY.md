@@ -1,5 +1,8 @@
 # A06–A08 · Android 11 display dependencies after switching EGL
 
+**Historical snapshot.** See [A09–A11](DISPLAY-SPLIT.md) for the current
+init, property and LiveDisplay split and the two HAL candidates.
+
 Host audit at 42c387f and 91c29a4. [Commands](BUILD-RESULTS.md).
 **The 6.1 product still has legacy dependencies.** The source tests reproduce
 them. No merged image, hardware access, active process or actual loaded

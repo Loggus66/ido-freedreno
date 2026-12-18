@@ -299,7 +299,7 @@ against inputs/vendor/xiaomi/ido/proprietary/vendor/firmware/.
 
 ### Resolve residual display consumers before device acceptance
 
-Repeat in both full builds. Follow [A06–A08](ANDROID-LEGACY.md). Record
+Repeat in both full builds. Follow [A06–A08](ANDROID-LEGACY.md) and [A09–A11](DISPLAY-SPLIT.md). Record
 the selected source paths for memtrack.msm8916 and the AW2013 service.
 Inspect linker namespaces and dependencies of copied vendor ELF files
 after removing the old HWC package. Verify that every declared service
@@ -308,6 +308,14 @@ its required nodes are absent.
 
 ```bash
 cd "$A"
+get_build_var DEVICE_MANIFEST_FILE
+get_build_var TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS
+m -j4 "$O/module-info.json"
+python3 "$P/scripts/check-ido-providers.py" --module-info "$O/module-info.json"
+git -C hardware/lineage/interfaces rev-parse HEAD
+git -C hardware/qcom-caf/msm8916/display rev-parse HEAD
+find "$O" -name 'init.qcom.display.rc' -print -exec cat {} \;
+rg --no-ignore -n 'vendor.lineage.livedisplay|IDisplayColorCalibration' "$O" -g '*.xml' || true
 rg -n 'memtrack[.]|service[.]aw2013|livedisplay@2.0|mm-pp-daemon|ctl.start.*ppd' device hardware vendor -g '*.mk' -g 'Android.bp' -g '*.rc' -g '*.cpp'
 rg --no-ignore -n 'kgsl|graphics/fb|lcd-backlight|mm-pp|[[:space:]]ppd|mdpcomp|sglscale|hwc.ptor|ro.frp.pst' "$O" -g '*.rc' -g '*.prop' -g '*.sh'
 roots=("$O/system")
@@ -316,6 +324,21 @@ find "${roots[@]}" -type f \
   \( -name 'mm-pp-daemon' -o -name 'libmm-*.so' -o -name 'libgsl.so' -o -name 'libOpenCL.so' -o -name 'memtrack.*.so' \) \
   -print -exec readelf -h -d -W {} \;
 ```
+
+Run the provider script in the prepared host environment with work/linux
+and the 19 references cached. If building elsewhere, copy module-info.json
+to that environment. Investigate every mismatched path and compare actual
+source revisions against manifests/DISPLAY-SOURCES.tsv. Confirm installation
+in target-files separately. A path match does not establish a revision.
+
+Check for one vendor etc/init/hw/init.qcom.display.rc in each image and
+one import in init.qcom.rc. Compare unpacked content to the selected source.
+Rollback needs the LED trigger, ten fb0 commands, disabled ppd, four legacy
+defaults, LiveDisplay package, its service rc and calibration interface.
+The experiment needs only the conditional DRM relabel in the fragment.
+Reject any reintroduction by inherited packages or VINTF fragments.
+Compare persisted properties separately after OTA. Check both builds for
+init parse errors, checkvintf failures and unresolved ppd clients.
 
 Check logcat for HwcLoader fallback to gralloc and any framebuffer_open
 attempt. Verify the composer service loads hwcomposer.ido, registers the
@@ -347,6 +370,12 @@ adb shell 'cat /sys/kernel/debug/regulator/regulator_summary; dmesg' >ido-kernel
 adb logcat -b all -d -v threadtime >ido-android.log
 adb shell 'dumpsys media.camera; dumpsys media.codec; dumpsys power'
 ```
+
+Confirm ILight registration and brightness write results independently.
+Identify the backlight provider, its max_brightness, permissions and label.
+After electrical approval test off, 1, 25, 26, midrange and maximum via
+the framework on each supported SKU. Check for unintended blanking,
+suspend/resume and independent button and RGB behavior.
 
 Compare memtrack GL and graphics totals before, during and after a known
 allocation workload. Verify the appropriate service is registered and
