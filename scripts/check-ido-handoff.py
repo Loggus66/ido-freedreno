@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Check static ido carveouts and the ARM64 spin-table DT handoff offline."""
 import argparse
+import gzip
 from pathlib import Path
 import struct
 import subprocess
 import sys
+import zlib
 
 # Exclusive ends. See evidence/STAGE1.md for source and limits.
 FIXED = [(0x83000000, 0x85000000), (0x86000000, 0x8dd00000), (0xdfe00000, 0xe0000000)]
 CPUS = {cluster + core for cluster in (0, 0x100) for core in range(4)}
+MIB = 1 << 20
 
 
 def require(condition, reason):
@@ -48,6 +51,63 @@ def memreserve(blob):
     raise ValueError('unterminated reservation block')
 
 
+def image_span(path, address):
+    # Check the final decompressed placement, not the staging address in boot.img.
+    with path.open('rb') as raw:
+        compressed = raw.read(2) == b'\x1f\x8b'
+    with (gzip.open if compressed else open)(path, 'rb') as image:
+        header = image.read(64)
+        require(len(header) == 64 and header[56:60] == b'ARM\x64', 'bad arm64 Image header')
+        offset, size, flags = struct.unpack_from('<QQQ', header, 8)
+        require(size >= 64 and not flags & 1, 'expected a modern little-endian Image')
+        require(address >= offset and (address - offset) % (2 * MIB) == 0,
+                'Image base is not 2 MiB aligned after subtracting text_offset')
+        # Consume the gzip trailer as well. Use the larger extent if file padding
+        # goes beyond image_size. A shorter file is normal when BSS is present.
+        length = len(header)
+        while chunk := image.read(MIB):
+            length += len(chunk)
+    return address, address + max(length, size)
+
+
+def check_payloads(args, blob, cells, ram, fixed, reserved, slots):
+    def initrd_addr(key):
+        value = cells('/chosen', 'linux,initrd-' + key)
+        require(len(value) in (1, 2), 'missing or malformed linux,initrd-' + key)
+        return value[0] if len(value) == 1 else u64(value)
+
+    image = image_span(args.image, args.kernel_address)
+    total, = struct.unpack_from('>I', blob, 4)
+    require(total <= 2 * MIB and args.fdt_address % 8 == 0, 'bad FDT size or alignment')
+    fdt = (args.fdt_address, args.fdt_address + total)
+    # arm64 may map the FDT using 2 MiB blocks. Avoid sharing these blocks
+    # with our no-map ranges even if the blob itself would fit in the gap.
+    block_start = fdt[0] & -(2 * MIB)
+    block_end = (fdt[1] + 2 * MIB - 1) & -(2 * MIB)
+    require(all(block_end <= a or b <= block_start for a, b in fixed),
+            'FDT mapping shares a 2 MiB block with a firmware carveout')
+    initrd = (initrd_addr('start'), initrd_addr('end'))
+    payloads = {'Image': image, 'FDT': fdt, 'initrd': initrd}
+    checked = {}
+    for label, (lo, hi) in payloads.items():
+        require(lo < hi and any(a <= lo and hi <= b for a, b in ram),
+                f'{label} empty or outside RAM')
+        for other, (a, b) in checked.items():
+            require(hi <= a or b <= lo, f'{label} overlaps {other}')
+        require(all(hi <= a or b <= lo for a, b in fixed), f'{label} in firmware carveout')
+        require(all(hi <= addr or addr + 8 <= lo for addr in slots),
+                f'{label} overlaps a release slot')
+        for a, b in reserved:
+            # A loader may explicitly reserve the FDT or initrd itself.
+            if label != 'Image' and (lo, hi) == (a, b):
+                continue
+            require(hi <= a or b <= lo, f'{label} overlaps /memreserve/, review ownership')
+        checked[label] = (lo, hi)
+    window = min(image[0], initrd[0]) & ~((1 << 30) - 1)
+    require(max(image[1], initrd[1]) <= window + (32 << 30), 'Image and initrd exceed 32 GiB window')
+    return ' '.join(f'{name}=[{lo:#x},{hi:#x})' for name, (lo, hi) in payloads.items())
+
+
 def check(path, args):
     def read(*params):
         return subprocess.check_output(['fdtget', *params], text=True).strip().split()
@@ -69,6 +129,8 @@ def check(path, args):
             yield addr, addr + u64(reg[i+2:i+4])
 
     require(get('/', 'compatible', 's') == ['xiaomi,ido', 'qcom,msm8939'], 'wrong board')
+    require('ranges' in read('-p', path, '/reserved-memory') and not cells('/reserved-memory', 'ranges'),
+            'expected identity mapping of reserved-memory')
     for node in ('/', '/reserved-memory'):
         for prop in ('#address-cells', '#size-cells'):
             require(cells(node, prop) == [2], 'unexpected cell count on ' + node)
@@ -91,7 +153,10 @@ def check(path, args):
     if not ram or any(lo == hi for lo, hi in ram):
         issues.append('empty RAM or size placeholder')
     ram = merge([(lo, hi) for lo, hi in ram if lo != hi])
-    reserved = merge(memreserve(path.read_bytes()))
+    blob = path.read_bytes()
+    reserved = list(memreserve(blob))
+    merge(reserved)  # Check for overlaps without collapsing adjacent reservations.
+    slots = set()
     seen = set()
     for name in read('-l', path, '/cpus'):
         node = '/cpus/' + name
@@ -109,12 +174,15 @@ def check(path, args):
             continue
         addr = u64(release)
         require(addr and addr % 8 == 0, 'bad release address on ' + name)
+        slots.add(addr)
         for label, regions in [('RAM', ram), ('/memreserve/', reserved)]:
             require(any(a <= addr and addr + 8 <= b for a, b in regions), name + ' outside ' + label)
         require(all(addr + 8 <= a or b <= addr for a, b in fixed), name + ' in firmware carveout')
     require(seen == CPUS and args.boot_mpidr in seen, 'unexpected MPIDRs')
     require(not issues, ', '.join(issues))
-    return 'static DT checks only, verify actual memory, spin code and zeroed slots separately'
+    if args.image:
+        return 'static placement only ' + check_payloads(args, blob, cells, ram, fixed, reserved, slots)
+    return 'DT only, payload placement unchecked. Verify memory, spin code and zeroed slots separately'
 
 
 if __name__ == '__main__':
@@ -122,12 +190,18 @@ if __name__ == '__main__':
     parser.add_argument('dtb', type=Path, nargs='+')
     parser.add_argument('--boot-mpidr', type=lambda s: int(s, 0), default=0x100)
     parser.add_argument('--layout-only', action='store_true', help='check fixed carveouts before loader fixups')
+    parser.add_argument('--image', type=Path, help='standalone arm64 Image or Image.gz for Android placement checks')
+    parser.add_argument('--kernel-address', type=lambda s: int(s, 0), help='final decompressed Image address')
+    parser.add_argument('--fdt-address', type=lambda s: int(s, 0), help='physical FDT address passed in x0')
     args = parser.parse_args()
+    placement = [v is not None for v in (args.image, args.kernel_address, args.fdt_address)]
+    if any(placement) and (not all(placement) or args.layout_only):
+        parser.error('use --image, --kernel-address and --fdt-address together without --layout-only')
     failed = False
     for path in args.dtb:
         try:
             print(path.name, 'OK', check(path, args))
-        except (ValueError, OSError, struct.error, subprocess.CalledProcessError) as error:
+        except (ValueError, OSError, EOFError, zlib.error, struct.error, subprocess.CalledProcessError) as error:
             print(path.name, 'STOP', error, file=sys.stderr)
             failed = True
     sys.exit(int(failed))
