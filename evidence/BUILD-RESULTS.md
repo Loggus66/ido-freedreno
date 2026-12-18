@@ -15,6 +15,13 @@ handoff tests passed with both clean and incremental Image builds.
 The raw DTBs still fail the loader check. The earlier 102 diagnostics
 at 3f170d0 and the Linux hashes at 8d4aa87 are historical.
 
+## Stock loader lookup at e0a22f6
+
+[Reproduction and hashes](STOCK-BOOT.md). Retrieved five pinned ranges
+with curl. Offline verification and a clean extraction using cached
+responses passed. A truncated loader range was rejected. Kernel and
+Android sources are unchanged from the preceding pass.
+
 ## Unmodified baselines
 
 - DEFCONFIG=defconfig JOBS=4 ./scripts/build-kernel.sh passed for Image.gz and the baseline DTBs before applying changes.

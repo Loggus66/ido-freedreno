@@ -23,6 +23,9 @@ placement before testing. Physical tests are blocked.
 | 5.4+ | partial | [Reviewed adaptation map](KERNEL-ADAPTATION.md) only. No other version built. |
 | Blob deletion | blocked | Runtime acceptance and separate dependent-component audit required. No inputs removed. |
 
+[K12](STOCK-BOOT.md) identified a stock ido aboot and matching boot.img
+for one MIUI release. Selection logic and final loader addresses remain unknown.
+
 ## File policy
 
 Only the experimental product excludes the two vendor EGL directories.

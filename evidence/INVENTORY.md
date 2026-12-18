@@ -36,8 +36,9 @@ Downstream drivers/video/msm/mdss/mdss_mdp.c parses mdss_mdp.panel.
 mdss_dsi.c looks up the named controller panel under MDP. Its fallback
 reads qcom,dsi-pref-prim-pan (R63350). The four sub references name EBBG
 NT35596, BOE, EBBG NT35521S and Tianma ILI9881C. SKUK is also present.
-No matching sub-property reader was found in the supplied drivers. LK and
-its selection logic are unavailable. Capture /proc/cmdline and live DT on
+No matching sub-property reader was found in the supplied drivers.
+[Stock aboot](STOCK-BOOT.md) is available separately for one MIUI build.
+Its selection logic is still unresolved. Capture /proc/cmdline and live DT on
 the known-good system before choosing a variant. Never concatenate six DTBs
 with identical board IDs and rely on ordering. No automatic fallback on 6.1.
 
