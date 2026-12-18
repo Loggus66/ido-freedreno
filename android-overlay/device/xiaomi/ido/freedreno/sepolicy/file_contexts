@@ -1,2 +1,3 @@
 /dev/dri/card0       u:object_r:vendor_ido_kms_device:s0
 /dev/dri/renderD128  u:object_r:gpu_device:s0
+/(vendor|system/vendor)/bin/hw/android\.hardware\.light@2\.0-service\.ido    u:object_r:vendor_ido_light_exec:s0

@@ -1,0 +1,4 @@
+genfscon sysfs /devices/platform/backlight/backlight/backlight/brightness u:object_r:vendor_ido_brightness:s0
+genfscon sysfs /devices/platform/backlight/backlight/backlight/max_brightness u:object_r:vendor_ido_backlight_max:s0
+genfscon sysfs /devices/platform/soc@0/1a00000.display-subsystem/1a98000.dsi/1a98000.dsi.0/backlight/1a98000.dsi.0/brightness u:object_r:vendor_ido_brightness:s0
+genfscon sysfs /devices/platform/soc@0/1a00000.display-subsystem/1a98000.dsi/1a98000.dsi.0/backlight/1a98000.dsi.0/max_brightness u:object_r:vendor_ido_backlight_max:s0

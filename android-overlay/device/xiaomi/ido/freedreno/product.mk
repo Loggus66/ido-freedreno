@@ -8,7 +8,8 @@ PRODUCT_PACKAGES += \
     libGLES_mesa:32 libGLES_mesa:64 \
     gallium_dri:32 gallium_dri:64 \
     gralloc.ido:32 gralloc.ido:64 \
-    hwcomposer.ido
+    hwcomposer.ido \
+    android.hardware.light@2.0-service.ido
 
 PRODUCT_PROPERTY_OVERRIDES += \
     ro.hardware.egl=mesa \

@@ -19,6 +19,7 @@ IDO = 'device/xiaomi/ido'
 VENDOR = 'vendor/xiaomi/ido'
 DISPLAY = 'vendor/etc/init/hw/init.qcom.display.rc'
 LIVE = 'vendor.lineage.livedisplay'
+LIGHT = 'android.hardware.light@2.0-service.'
 LEGACY_PROPS = ['debug.enable.sglscale=1', 'debug.mdpcomp.idletime=600',
                 'persist.hwc.mdpcomp.enable=true', 'persist.hwc.ptor.enable=true']
 
@@ -102,6 +103,9 @@ all: ; @:
 
 def display_config(tree, records, mesa):
     baseline = ROOT / 'inputs/lineageos' / COMMON
+    lights = [p for p in records['PKG'] if p.startswith(('android.hardware.light@', 'android.hardware.lights-'))]
+    assert lights == [LIGHT + ('ido' if mesa else 'aw2013')], lights
+    assert (IDO + '/freedreno/sepolicy' in records['BOARD']) == mesa
     packages = [p for p in records['PKG'] if p.startswith(LIVE)]
     assert packages == ([] if mesa else [LIVE + '@2.0-service-sysfs']), packages
     for prop in LEGACY_PROPS:
@@ -228,7 +232,10 @@ def prepare_device(tree):
 def check_mismatches(tree):
     mesa = make_records(tree, 'true')
     old = make_records(tree, 'false')
-    for key, values in [('PKG', old['PKG']), ('VINTF', old['VINTF']), ('PROP', old['PROP']),
+    for key, values in [('PKG', mesa['PKG'] + [LIVE + '@2.0-service-sysfs']),
+                        ('PKG', mesa['PKG'] + [LIGHT + 'aw2013']),
+                        ('PKG', [p for p in mesa['PKG'] if p != LIGHT + 'ido']),
+                        ('VINTF', old['VINTF']), ('PROP', old['PROP']),
                         ('FILE', old['FILE']), ('FILE', mesa['FILE'] + old['FILE'])]:
         broken = dict(mesa, **{key: values})
         try:
@@ -236,7 +243,7 @@ def check_mismatches(tree):
         except (AssertionError, ValueError):
             continue
         raise AssertionError('accepted mismatched legacy ' + key)
-    print('Rejected five inconsistent display configurations')
+    print('Rejected seven inconsistent display configurations')
 
 
 def check_product(tree):

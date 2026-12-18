@@ -16,8 +16,13 @@ CACHE = ROOT / 'work/a09'
 LIGHT = 'android.hardware.light@2.0-service.aw2013'
 CAF = 'hardware/qcom-caf/msm8916/display'
 INTERFACES = 'hardware/lineage/interfaces'
-PROVIDERS = {LIGHT: INTERFACES + '/light/2.0-aw2013',
-             'memtrack.msm8916': CAF + '/libmemtrack'}
+IDO_LIGHT = 'android.hardware.light@2.0-service.ido'
+
+
+def providers(mesa):
+    light = {IDO_LIGHT: 'device/xiaomi/ido/freedreno/light'} if mesa else {
+        LIGHT: INTERFACES + '/light/2.0-aw2013'}
+    return {**light, 'memtrack.msm8916': CAF + '/libmemtrack'}
 
 
 def check_paths(refs):
@@ -74,20 +79,21 @@ def backlight(refs):
     print('AW2013 requires both LED LCD files before registration. PWM indices 0..10, DCS 0..255.')
 
 
-def module_paths(data):
-    for name, expected in PROVIDERS.items():
+def module_paths(data, mesa):
+    for name, expected in providers(mesa).items():
         paths = data.get(name, {}).get('path')
         if paths != [expected]:
             raise ValueError(f'{name} expected {[expected]}, found {paths}. Review the actual provider.')
 
 
-def test_module_paths():
-    good = {key: {'path': [value]} for key, value in PROVIDERS.items()}
-    module_paths(good)
-    for name in PROVIDERS:
-        for paths in ([], ['other'], [PROVIDERS[name], 'other']):
+def test_module_paths(mesa):
+    selected = providers(mesa)
+    good = {key: {'path': [value]} for key, value in selected.items()}
+    module_paths(good, mesa)
+    for name in selected:
+        for paths in ([], ['other'], [selected[name], 'other']):
             try:
-                module_paths({**good, name: {'path': paths}})
+                module_paths({**good, name: {'path': paths}}, mesa)
             except ValueError:
                 continue
             raise AssertionError((name, paths))
@@ -99,10 +105,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fetch', action='store_true')
     parser.add_argument('--module-info', type=Path, help='compare source paths in a separate full build')
+    parser.add_argument('--stack', choices=['rollback', 'mesa'], help='required with --module-info')
     args = parser.parse_args()
+    if bool(args.module_info) != bool(args.stack):
+        parser.error('specify --stack and --module-info together')
     files = pinned_files(CACHE, ROOT / 'manifests/DISPLAY-SOURCES.tsv', args.fetch)
     sources = {key: data.decode() for key, data in files.items()}
-    test_module_paths()
+    for mesa in (False, True):
+        test_module_paths(mesa)
     check_paths(sources)
     backlight(sources)
     legacy = runpy.run_path(str(ROOT / 'scripts/check-ido-legacy.py'))
@@ -111,7 +121,7 @@ if __name__ == '__main__':
     print(len(files), 'pinned references, CAF msm8916 fixture passed.')
     if args.module_info:
         try:
-            module_paths(json.loads(args.module_info.read_text()))
+            module_paths(json.loads(args.module_info.read_text()), args.stack == 'mesa')
         except ValueError as error:
             sys.exit(str(error))
         print('Module source paths match. Verify revisions and installed files separately.')

@@ -72,13 +72,13 @@ def products(tmp, refs, vendor_paths):
             assert fragment.count('/sys/class/graphics/fb0/') == 10
             assert '    disabled\n' in fragment and 'socket pps stream' in fragment
         for name in ('memtrack.msm8916', 'android.hardware.memtrack@1.0-impl',
-                     'android.hardware.memtrack@1.0-service', LIGHT, 'libqcompostprocbundle'):
+                     'android.hardware.memtrack@1.0-service', 'libqcompostprocbundle'):
             assert packages.count(name) == 1, name
         for path in vendor_paths:
             pair = 'vendor/xiaomi/ido/proprietary/' + path + ':' + path
             assert result['FILE'].count(pair) == 1, pair
         print('IDO_FREEDRENO=' + choice, len(vendor_paths), 'shared vendor copies, memtrack, ION,',
-              'LiveDisplay:', LIVE in packages)
+              'LiveDisplay:', LIVE in packages, 'AW2013:', LIGHT in packages)
     manifest = ET.parse(tmp / common / 'manifest.xml')
     hal, = [h for h in manifest.findall('hal') if h.findtext('name') == 'android.hardware.memtrack']
     assert hal.findtext('interface/name') == 'IMemtrack' and hal.findtext('interface/instance') == 'default'

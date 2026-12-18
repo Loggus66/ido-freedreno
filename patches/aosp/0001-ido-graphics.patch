@@ -90,6 +90,17 @@
  
  # Fingerprint
  PRODUCT_COPY_FILES += \
+@@ -158,8 +160,10 @@
+     keystore.msm8916
+ 
+ # Lights
++ifneq ($(IDO_FREEDRENO),true)
+ PRODUCT_PACKAGES += \
+     android.hardware.light@2.0-service.aw2013
++endif
+ 
+ # Media
+ PRODUCT_COPY_FILES += \
 --- a/device/xiaomi/ido/vendor_prop.mk
 +++ b/device/xiaomi/ido/vendor_prop.mk
 @@ -19,7 +19,7 @@
@@ -291,3 +302,21 @@
  
  # Media
  PRODUCT_PROPERTY_OVERRIDES += \
+--- a/device/cyanogen/msm8916-common/rootdir/Android.mk
++++ b/device/cyanogen/msm8916-common/rootdir/Android.mk
+@@ -66,6 +66,15 @@
+ LOCAL_MODULE_STEM  := ueventd.rc
+ LOCAL_MODULE_TAGS  := optional
+ LOCAL_MODULE_CLASS := ETC
++ifeq ($(IDO_FREEDRENO),true)
++# Android 11 ueventd does not parse init-style imports. Build one vendor rc.
++LOCAL_PREBUILT_MODULE_FILE := $(call local-intermediates-dir)/ido-ueventd.rc
++$(LOCAL_PREBUILT_MODULE_FILE): $(LOCAL_PATH)/etc/ueventd.qcom.rc \
++        device/xiaomi/ido/freedreno/light/ueventd.backlight.rc
++	$(hide) mkdir -p $(dir $@)
++	$(hide) cat $^ > $@
++else
+ LOCAL_SRC_FILES    := etc/ueventd.qcom.rc
++endif
+ LOCAL_MODULE_PATH  := $(TARGET_OUT_VENDOR)
+ include $(BUILD_PREBUILT)

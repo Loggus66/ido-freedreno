@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+cc_binary {
+    name: "android.hardware.light@2.0-service.ido",
+    vendor: true,
+    relative_install_path: "hw",
+    init_rc: ["android.hardware.light@2.0-service.ido.rc"],
+    srcs: ["service.cpp", "Backlight.cpp"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    cpp_std: "c++17",
+    shared_libs: [
+        "android.hardware.light@2.0",
+        "libbase",
+        "libhidlbase",
+        "liblog",
+        "libutils",
+    ],
+}
