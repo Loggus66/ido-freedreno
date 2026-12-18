@@ -38,6 +38,12 @@ On Debian/Ubuntu:
 
 The script uses root directly or `sudo`; it does not silently escalate on a non-Debian host. It installs native/cross compilers, AArch64 and ARM binutils, `dtc`, Meson/Ninja, libdrm/Mesa dependencies, Python ELF/pwntools support, `binwalk`, and ordinary archive/build utilities. On another distribution, read the package list in the script and install equivalents.
 
+For the supplied Mesa X11/Wayland build the explicit dependencies include
+`libxcb-shm0-dev` and `libwayland-egl-backend-dev`. Verify with
+`pkg-config --modversion xcb-shm wayland-egl-backend`. The package installer
+modifies the host. Skip it on provisioned systems. Local tools and REA
+registration are optional for the build and offline checks below.
+
 Useful direct commands include:
 
 ```bash

@@ -3,7 +3,8 @@
 *.py text eol=lf
 *.json text eol=lf
 *.tsv text eol=lf
-*.patch text eol=lf
+# Unified diff context lines have a required space before tabs and empty lines.
+*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
 *.so binary
 *.fw binary
 *.gz-dtb binary

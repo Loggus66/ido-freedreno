@@ -1,0 +1,188 @@
+--- a/bin/symbols-check.py
++++ b/bin/symbols-check.py
+@@ -1,4 +1,4 @@
+-#!/usr/bin/env python
++#!/usr/bin/env python3
+ 
+ import argparse
+ import os
+--- a/include/c11/threads_posix.h
++++ b/include/c11/threads_posix.h
+@@ -51,7 +51,11 @@
+ #include <pthread.h>
+ 
+ /*---------------------------- macros ----------------------------*/
++/* C23 stdlib.h may already provide the complete call_once API. */
++#ifndef ONCE_FLAG_INIT
++#define MESA_EMULATE_CALL_ONCE
+ #define ONCE_FLAG_INIT PTHREAD_ONCE_INIT
++#endif
+ #ifdef INIT_ONCE_STATIC_INIT
+ #define TSS_DTOR_ITERATIONS PTHREAD_DESTRUCTOR_ITERATIONS
+ #else
+@@ -66,7 +70,9 @@
+ typedef pthread_t       thrd_t;
+ typedef pthread_key_t   tss_t;
+ typedef pthread_mutex_t mtx_t;
++#ifdef MESA_EMULATE_CALL_ONCE
+ typedef pthread_once_t  once_flag;
++#endif
+ 
+ 
+ /*
+@@ -90,11 +96,14 @@
+ 
+ /*--------------- 7.25.2 Initialization functions ---------------*/
+ // 7.25.2.1
++#ifdef MESA_EMULATE_CALL_ONCE
+ static inline void
+ call_once(once_flag *flag, void (*func)(void))
+ {
+     pthread_once(flag, func);
+ }
++#undef MESA_EMULATE_CALL_ONCE
++#endif
+ 
+ 
+ /*------------- 7.25.3 Condition variable functions -------------*/
+--- a/include/xf86drm.h
++++ b/include/xf86drm.h
+@@ -60,17 +60,19 @@
+ 
+ static inline int drmHandleMatch(int fd, drm_match_t *filters, int nbr_filters)
+ {
++	drmVersionPtr ver = NULL;
++	drmDevicePtr dev = NULL;
++
+ 	if (fd < 0)
+ 		goto error;
+ 
+ 	if (nbr_filters > 0 && filters == NULL)
+ 		goto error;
+ 
+-	drmVersionPtr ver = drmGetVersion(fd);
++	ver = drmGetVersion(fd);
+ 	if (!ver)
+ 		goto fail;
+ 
+-	drmDevicePtr dev = NULL;
+ 	if (drmGetDevice2(fd, 0, &dev) != 0) {
+ 		goto fail;
+ 	}
+@@ -104,9 +106,7 @@
+ 		case DRM_MATCH_FUNCTION:
+ 			if (!f->func.fp)
+ 				goto error;
+-			int (*fp)(int, void*) = f->func.fp;
+-			void *data = f->func.data;
+-			if (!fp(fd, data))
++			if (!f->func.fp(fd, f->func.data))
+ 				goto fail;
+ 			break;
+ 		default:
+@@ -114,7 +114,6 @@
+ 		}
+ 	}
+ 
+-success:
+ 	drmFreeVersion(ver);
+ 	drmFreeDevice(&dev);
+ 	return 0;
+--- a/src/compiler/glsl/glcpp/meson.build
++++ b/src/compiler/glsl/glcpp/meson.build
+@@ -75,7 +75,7 @@
+   link_with : [libglcpp_standalone, libglsl_util],
+   c_args : [no_override_init_args, c_msvc_compat_args],
+   gnu_symbol_visibility : 'hidden',
+-  build_by_default : false,
++  build_by_default : with_tests,
+ )
+ 
+ # FIXME: these fail on windows due to whitespace differences
+--- a/src/compiler/glsl/meson.build
++++ b/src/compiler/glsl/meson.build
+@@ -257,7 +257,7 @@
+   dependencies : [dep_clock, dep_thread, idep_getopt],
+   include_directories : [inc_include, inc_src, inc_mapi, inc_mesa, inc_gallium, inc_gallium_aux],
+   link_with : [libglsl_standalone],
+-  build_by_default : with_tools.contains('glsl'),
++  build_by_default : with_tests or with_tools.contains('glsl'),
+   install : with_tools.contains('glsl'),
+ )
+ 
+@@ -271,7 +271,7 @@
+   include_directories : [inc_include, inc_src, inc_mapi, inc_mesa, inc_gallium, inc_gallium_aux],
+   dependencies : [dep_clock, dep_thread, idep_getopt],
+   link_with : [libglsl, libglsl_standalone, libglsl_util],
+-  build_by_default : with_tools.contains('glsl'),
++  build_by_default : with_tests or with_tools.contains('glsl'),
+   install : with_tools.contains('glsl'),
+ )
+ 
+--- a/src/compiler/glsl/tests/list_iterators.cpp
++++ b/src/compiler/glsl/tests/list_iterators.cpp
+@@ -21,6 +21,7 @@
+  * IN THE SOFTWARE.
+  */
+ 
++#include <stdint.h>
+ #include <gtest/gtest.h>
+ 
+ #include "list.h"
+--- a/src/drm-shim/drm_shim.c
++++ b/src/drm-shim/drm_shim.c
+@@ -76,6 +76,12 @@
+ REAL_FUNCTION_POINTER(readdir64);
+ REAL_FUNCTION_POINTER(readlink);
+ REAL_FUNCTION_POINTER(realpath);
++/* New glibc headers omit these legacy ABI entry points. */
++PUBLIC int __xstat(int ver, const char *path, struct stat *st);
++PUBLIC int __xstat64(int ver, const char *path, struct stat64 *st);
++PUBLIC int __fxstat(int ver, int fd, struct stat *st);
++PUBLIC int __fxstat64(int ver, int fd, struct stat64 *st);
++
+ REAL_FUNCTION_POINTER(__xstat);
+ REAL_FUNCTION_POINTER(__xstat64);
+ REAL_FUNCTION_POINTER(__fxstat);
+--- a/src/gtest/src/gtest-death-test.cc
++++ b/src/gtest/src/gtest-death-test.cc
+@@ -30,6 +30,7 @@
+ //
+ // This file implements death tests.
+ 
++#include <stdint.h>
+ #include "gtest/gtest-death-test.h"
+ 
+ #include <utility>
+--- a/src/mesa/state_tracker/tests/st_tests_common.cpp
++++ b/src/mesa/state_tracker/tests/st_tests_common.cpp
+@@ -518,8 +518,8 @@
+ 
+    success =
+ 	 get_temp_registers_required_live_ranges(mem_ctx, shader.get_program(mem_ctx),
+-						 shader.get_num_temps(),&result.first[0],
+-						 shader.get_num_arrays(), &result.second[0]);
++						 shader.get_num_temps(),result.first.data(),
++						 shader.get_num_arrays(), result.second.data());
+    return result;
+ }
+ 
+@@ -589,7 +589,7 @@
+    rename_reg_pair proto{false,0};
+    vector<rename_reg_pair> result(lt.size(), proto);
+ 
+-   get_temp_registers_remapping(mem_ctx, lt.size(), &lt[0], &result[0]);
++   get_temp_registers_remapping(mem_ctx, lt.size(), lt.data(), result.data());
+ 
+    vector<int> remap(lt.size());
+    for (unsigned i = 0; i < lt.size(); ++i) {
+@@ -613,7 +613,7 @@
+      std::vector<register_live_range> lt(shader.get_num_temps());
+      std::vector<array_live_range> alt(shader.get_num_arrays());
+      get_temp_registers_required_live_ranges(mem_ctx, shader.get_program(mem_ctx),
+-					     shader.get_num_temps(), &lt[0],
+-					     shader.get_num_arrays(), &alt[0]);
++					     shader.get_num_temps(), lt.data(),
++					     shader.get_num_arrays(), alt.data());
+      this->run(lt, expect);
+ }
