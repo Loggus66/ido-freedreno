@@ -131,8 +131,9 @@ def test(tree):
         archive = sp.check_output(['git', 'archive', pin], cwd=ROOT / 'work' / name)
         sp.run(['tar', '-xf', '-'], input=archive, cwd=dest, check=True)
         patch(dest, name)
-    sp.run(['./scripts/test-ido-buffers.sh'], cwd=ROOT, check=True,
-           env=dict(os.environ, MINIGBM=str(tree / 'external/minigbm')))
+    for test_script in ('test-ido-buffers.sh', 'test-ido-gralloc.sh'):
+        sp.run(['bash', 'scripts/' + test_script], cwd=ROOT, check=True,
+               env=dict(os.environ, MINIGBM=str(tree / 'external/minigbm')))
     prepare_device(tree)
     check_product(tree)
 

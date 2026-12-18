@@ -150,7 +150,7 @@ index 1e05150..225f9ae 100644
  
  int32_t cros_gralloc_sync_wait(int32_t fence, bool close_fence)
 diff --git a/cros_gralloc/gralloc0/gralloc0.cc b/cros_gralloc/gralloc0/gralloc0.cc
-index 170dae9..8fc7c61 100644
+index 170dae9..c059bac 100644
 --- a/cros_gralloc/gralloc0/gralloc0.cc
 +++ b/cros_gralloc/gralloc0/gralloc0.cc
 @@ -31,6 +31,9 @@ enum {
@@ -189,7 +189,71 @@ index 170dae9..8fc7c61 100644
  	descriptor.reserved_region_size = 0;
  
  	supported = mod->driver->is_supported(&descriptor);
-@@ -272,6 +288,9 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
+@@ -172,16 +188,17 @@ static int gralloc0_init(struct gralloc0_module *mod, bool initialize_alloc)
+ {
+ 	std::lock_guard<std::mutex> lock(mod->initialization_mutex);
+ 
+-	if (mod->initialized)
+-		return 0;
+-
+-	mod->driver = std::make_unique<cros_gralloc_driver>();
+-	if (mod->driver->init()) {
+-		drv_log("Failed to initialize driver.\n");
+-		return -ENODEV;
++	if (!mod->initialized) {
++		mod->driver = std::make_unique<cros_gralloc_driver>();
++		if (mod->driver->init()) {
++			drv_log("Failed to initialize driver.\n");
++			return -ENODEV;
++		}
++		mod->initialized = true;
+ 	}
+ 
+-	if (initialize_alloc) {
++	/* A mapper import can initialize the driver before the first gpu0 open. */
++	if (initialize_alloc && !mod->alloc) {
+ 		mod->alloc = std::make_unique<alloc_device_t>();
+ 		mod->alloc->alloc = gralloc0_alloc;
+ 		mod->alloc->free = gralloc0_free;
+@@ -191,7 +208,6 @@ static int gralloc0_init(struct gralloc0_module *mod, bool initialize_alloc)
+ 		mod->alloc->common.close = gralloc0_close;
+ 	}
+ 
+-	mod->initialized = true;
+ 	return 0;
+ }
+ 
+@@ -200,15 +216,9 @@ static int gralloc0_open(const struct hw_module_t *mod, const char *name, struct
+ 	auto const_module = reinterpret_cast<const struct gralloc0_module *>(mod);
+ 	auto module = const_cast<struct gralloc0_module *>(const_module);
+ 
+-	if (module->initialized) {
+-		*dev = &module->alloc->common;
+-		return 0;
+-	}
+-
+-	if (strcmp(name, GRALLOC_HARDWARE_GPU0)) {
+-		drv_log("Incorrect device name - %s.\n", name);
++	/* A cached allocator is never a framebuffer_device_t. */
++	if (!name || strcmp(name, GRALLOC_HARDWARE_GPU0))
+ 		return -EINVAL;
+-	}
+ 
+ 	if (gralloc0_init(module, true))
+ 		return -ENODEV;
+@@ -222,9 +232,8 @@ static int gralloc0_register_buffer(struct gralloc_module_t const *module, buffe
+ 	auto const_module = reinterpret_cast<const struct gralloc0_module *>(module);
+ 	auto mod = const_cast<struct gralloc0_module *>(const_module);
+ 
+-	if (!mod->initialized)
+-		if (gralloc0_init(mod, false))
+-			return -ENODEV;
++	if (gralloc0_init(mod, false))
++		return -ENODEV;
+ 
+ 	return mod->driver->retain(handle);
+ }
+@@ -272,6 +281,9 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
  	case GRALLOC_DRM_GET_FORMAT:
  	case GRALLOC_DRM_GET_DIMENSIONS:
  	case GRALLOC_DRM_GET_BACKING_STORE:
@@ -199,7 +263,7 @@ index 170dae9..8fc7c61 100644
  		break;
  	default:
  		return -EINVAL;
-@@ -284,6 +303,7 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
+@@ -284,6 +296,7 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
  	auto hnd = cros_gralloc_convert_handle(handle);
  	if (!hnd) {
  		drv_log("Invalid handle.\n");
@@ -207,7 +271,7 @@ index 170dae9..8fc7c61 100644
  		return -EINVAL;
  	}
  
-@@ -302,6 +322,35 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
+@@ -302,6 +315,35 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
  		}
  
  		break;
@@ -243,6 +307,17 @@ index 170dae9..8fc7c61 100644
  	case GRALLOC_DRM_GET_FORMAT:
  		out_format = va_arg(args, int32_t *);
  		*out_format = hnd->droid_format;
+@@ -472,8 +514,8 @@ struct gralloc0_module HAL_MODULE_INFO_SYM = {
+ 		.lockAsync = gralloc0_lock_async,
+ 		.unlockAsync = gralloc0_unlock_async,
+ 		.lockAsync_ycbcr = gralloc0_lock_async_ycbcr,
+-                .validateBufferSize = NULL,
+-                .getTransportSize = NULL,
++		.getTransportSize = NULL,
++		.validateBufferSize = NULL,
+ 	    },
+ 
+ 	.alloc = nullptr,
 diff --git a/msm.c b/msm.c
 index fac1fd0..5ae880f 100644
 --- a/msm.c
