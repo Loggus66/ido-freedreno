@@ -1,4 +1,4 @@
-// Run the supplied Qualcomm memtrack parser against in-memory records.
+// Run both pinned Qualcomm memtrack parsers against in-memory records.
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
@@ -11,9 +11,20 @@ static int opens;
 
 FILE *__wrap_fopen(const char *path, const char *mode)
 {
+#ifdef IDO_CAF_8916
+    static char name[] = "/system/bin/surfaceflinger";
+    if (!strcmp(path, "/proc/123/cmdline"))
+        return fmemopen(name, sizeof(name), "r");
+    static char rows[] =
+        "1000 1000 4096 1 ----pY gpumem arraybuffer 1\n"
+        "2000 2000 4096 2 ------ gpumem arraybuffer 1\n"
+        "3000 3000 8192 3 ------ ion egl_surface 1\n"
+        "4000 4000 4096 4 ------ ion egl_image 1\n";
+#else
     static char rows[] =
         "1000 1000 8192 1 -----pY gpumem arraybuffer 1 4096 0 0\n"
         "2000 2000 8192 2 ------- ion egl_surface 1 0 1 0\n";
+#endif
     assert(!strcmp(path, "/d/kgsl/proc/123/mem") && !strcmp(mode, "r"));
     opens++;
     if (missing) {

@@ -23,14 +23,13 @@ if not __debug__:
     sys.exit('Run tests without Python optimization')
 
 
-def memtrack(tmp):
-    backend = SRC / 'hardware/qcom/display/msm8909/libmemtrack'
+def memtrack(tmp, backend=SRC / 'hardware/qcom/display/msm8909/libmemtrack', flags=()):
     output = tmp / 'memtrack'
-    sp.run(['cc', '-std=gnu11', '-Wall', '-Werror', '-Wl,--wrap=fopen',
+    sp.run(['cc', '-std=gnu11', '-Wall', '-Werror', '-Wl,--wrap=fopen', *flags,
             '-I', SRC / 'hardware/libhardware/include', '-I', SRC / 'system/core/libcutils/include',
             '-I', SRC / 'system/core/libsystem/include', ROOT / 'tests/ido-memtrack.c',
             backend / 'kgsl.c', backend / 'memtrack_msm.c', '-o', output], check=True)
-    sp.run([output], check=True)
+    sp.run([output], cwd=tmp, check=True)
 
 
 def check_rc(tmp, common, refs):
