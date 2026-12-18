@@ -17,6 +17,10 @@ PINS = {'minigbm': 'aa65a6a67cd41390d4e8a0f87e20d3191db2994d',
 COMMON = 'device/cyanogen/msm8916-common'
 IDO = 'device/xiaomi/ido'
 VENDOR = 'vendor/xiaomi/ido'
+DISPLAY = 'vendor/etc/init/hw/init.qcom.display.rc'
+LIVE = 'vendor.lineage.livedisplay'
+LEGACY_PROPS = ['debug.enable.sglscale=1', 'debug.mdpcomp.idletime=600',
+                'persist.hwc.mdpcomp.enable=true', 'persist.hwc.ptor.enable=true']
 
 
 def patch(tree, group):
@@ -77,17 +81,83 @@ include {IDO}/vendor_prop.mk
 $(info PKG $(PRODUCT_PACKAGES))
 $(info FILE $(PRODUCT_COPY_FILES))
 $(info PROP $(PRODUCT_PROPERTY_OVERRIDES) $(PRODUCT_VENDOR_PROPERTIES))
-$(info BOARD $(TARGET_KERNEL_CONFIG) $(BOARD_GPU_DRIVERS) $(BOARD_SEPOLICY_DIRS) $(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS))
+$(info BOARD $(TARGET_KERNEL_CONFIG) $(BOARD_GPU_DRIVERS) $(BOARD_SEPOLICY_DIRS))
+$(info USAGE $(TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS))
 $(info CMD $(BOARD_KERNEL_CMDLINE))
-$(info DEVICE $(TARGET_BOARD_PLATFORM) $(TARGET_USES_ION) $(DEVICE_MANIFEST_FILE) $(TARGET_INIT_VENDOR_LIB))
+$(info DEVICE $(TARGET_BOARD_PLATFORM) $(TARGET_USES_ION) $(TARGET_INIT_VENDOR_LIB))
+$(info VINTF $(DEVICE_MANIFEST_FILE))
 $(info RECOVERY $(TARGET_RECOVERY_FSTAB))
 all: ; @:
 '''
+    env = dict(os.environ)
+    for var in ('IDO_FREEDRENO', 'MAKEFLAGS', 'MAKEOVERRIDES'):
+        env.pop(var, None)
+    switch = [] if enabled is None else ['IDO_FREEDRENO=' + enabled]
     output = sp.check_output(['make', '-s', '-f', '-', 'TARGET_PRODUCT=lineage_ido',
                               'TARGET_COPY_OUT_VENDOR=vendor', 'TARGET_BOARD_PLATFORM_VARIANT=msm8939',
                               'TARGET_COPY_OUT_RAMDISK=ramdisk', 'IDO_EARLYCON=' + str(early).lower(),
-                              'IDO_FREEDRENO=' + enabled], cwd=tree, input=makefile, text=True)
+                              *switch], cwd=tree, input=makefile, text=True, env=env)
     return {line.split()[0]: line.split()[1:] for line in output.splitlines() if line.strip()}
+
+
+def display_config(tree, records, mesa):
+    baseline = ROOT / 'inputs/lineageos' / COMMON
+    packages = [p for p in records['PKG'] if p.startswith(LIVE)]
+    assert packages == ([] if mesa else [LIVE + '@2.0-service-sysfs']), packages
+    for prop in LEGACY_PROPS:
+        prefix = prop.split('=')[0] + '='
+        actual = [p for p in records['PROP'] if p.startswith(prefix)]
+        assert actual == ([] if mesa else [prop]), (prop, actual)
+
+    # Compare every HAL including instances and transport, ignoring fragment order.
+    def hals(paths, skip_live=False):
+        result = []
+        for path in paths:
+            root = ET.parse(path).getroot()
+            assert root.tag == 'manifest' and root.get('type') == 'device'
+            result.extend(ET.canonicalize(ET.tostring(h), strip_text=True)
+                          for h in root.findall('hal')
+                          if not (skip_live and h.findtext('name') == LIVE))
+        return sorted(result)
+
+    assert hals(tree / p for p in records['VINTF']) == hals([baseline / 'manifest.xml'], mesa)
+
+    init = 'rootdir/etc/init.qcom.rc'
+    original = (baseline / init).read_text()
+    shared = (tree / COMMON / init).read_text()
+    imports = [line for line in shared.splitlines() if line.startswith('import ')]
+    assert imports == ['import /' + DISPLAY] + [line for line in original.splitlines()
+                                               if line.startswith('import ')]
+    src, = [f.split(':')[0] for f in records['FILE'] if f.split(':')[1] == DISPLAY]
+    fragment = (tree / src).read_text()
+    legacy = ('/sys/class/graphics/fb0/', '/sys/class/leds/lcd-backlight/trigger',
+              'service ppd ', 'mm-pp-daemon')
+    assert not any(token in shared for token in legacy + ('/dev/dri',))
+    if mesa:
+        assert fragment.strip() == 'on boot && property:ro.hardware.egl=mesa\n    restorecon_recursive /dev/dri'
+    else:
+        assert '/dev/dri' not in fragment
+
+    def commands(rc, section):
+        active = False
+        for line in rc.splitlines():
+            if not line.strip() or line.lstrip().startswith('#'):
+                continue
+            if not line[0].isspace():
+                active = line == section or (section.startswith('service') and
+                                             line.startswith(section + ' '))
+                if active and section.startswith('service'):
+                    yield line
+            elif active:
+                yield line.strip()
+
+    for section in ('on early-init', 'on boot', 'service ppd'):
+        expected = list(commands(original, section))
+        if mesa:
+            expected = [] if section == 'service ppd' else [
+                cmd for cmd in expected if not any(token in cmd for token in legacy)]
+        assert list(commands(shared, section)) + list(commands(fragment, section)) == expected, section
+    return fragment
 
 
 def evaluate(tree, enabled, early=False):
@@ -101,6 +171,8 @@ def evaluate(tree, enabled, early=False):
     new = {'libGLES_mesa:32', 'libGLES_mesa:64', 'gallium_dri:32', 'gallium_dri:64',
            'gralloc.ido:32', 'gralloc.ido:64', 'hwcomposer.ido'}
     mesa = enabled == 'true'
+    display_config(tree, records, mesa)
+    assert records['USAGE'] == (['0'] if mesa else ['0x02000000'])
     check_boot(tree, pkg, files, records['CMD'], mesa, early)
     for name in (new if mesa else old):
         assert pkg.count(name) == 1, name
@@ -109,10 +181,9 @@ def evaluate(tree, enabled, early=False):
     if mesa:
         assert props <= set(prop)
         assert {'ido_freedreno_defconfig', 'freedreno', IDO + '/freedreno/sepolicy'} <= set(board)
-        assert '0x02000000' not in board
     else:
         assert props.isdisjoint(prop)
-        assert {'ido_defconfig', '0x02000000'} <= set(board)
+        assert 'ido_defconfig' in board
     assert {p for p in prop if p.startswith('ro.opengles.version=')} == {
         'ro.opengles.version=' + ('196608' if mesa else '196610')}
     egl = [f for f in files if '/egl/' in f]
@@ -123,7 +194,7 @@ def evaluate(tree, enabled, early=False):
         assert sum(f.endswith('/' + lib) for f in files) == 2, lib
     print('IDO_FREEDRENO=' + enabled, 'earlycon requested', early, 'OK, proprietary EGL copies', len(egl))
     return {f for f in files if '/egl/' not in f and 'opengles.aep' not in f
-            and '/firmware/qcom/a420_' not in f and not f.endswith(':ramdisk/fstab.qcom')}
+            and not f.endswith(':' + DISPLAY) and '/firmware/qcom/a420_' not in f and not f.endswith(':ramdisk/fstab.qcom')}
 
 
 def test(tree):
@@ -154,6 +225,20 @@ def prepare_device(tree):
             path.write_text(path.read_text().replace('include ' + missing, '-include ' + missing))
 
 
+def check_mismatches(tree):
+    mesa = make_records(tree, 'true')
+    old = make_records(tree, 'false')
+    for key, values in [('PKG', old['PKG']), ('VINTF', old['VINTF']), ('PROP', old['PROP']),
+                        ('FILE', old['FILE']), ('FILE', mesa['FILE'] + old['FILE'])]:
+        broken = dict(mesa, **{key: values})
+        try:
+            display_config(tree, broken, True)
+        except (AssertionError, ValueError):
+            continue
+        raise AssertionError('accepted mismatched legacy ' + key)
+    print('Rejected five inconsistent display configurations')
+
+
 def check_product(tree):
     manifest = ET.parse(tree / COMMON / 'manifest.xml')
     for name, version in [('allocator', '2.0'), ('mapper', '2.0'), ('composer', '2.1')]:
@@ -163,8 +248,10 @@ def check_product(tree):
         if name == 'mapper':
             assert hal.find('transport').get('arch') == '32+64'
     for early in (False, True):
+        assert make_records(tree, None, early) == make_records(tree, 'false', early)
         assert evaluate(tree, 'false', early) == evaluate(tree, 'true', early)
-    print('Clean patch application, common VINTF and package selection OK')
+    check_mismatches(tree)
+    print('Clean patch application, default rollback, selected init, VINTF, properties and package selection OK')
 
 
 if __name__ == '__main__':

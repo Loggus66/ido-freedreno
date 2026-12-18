@@ -1,13 +1,14 @@
 --- a/device/xiaomi/ido/BoardConfig.mk
 +++ b/device/xiaomi/ido/BoardConfig.mk
-@@ -86,8 +86,26 @@
+@@ -86,8 +86,27 @@
  
  # Kernel
  BOARD_KERNEL_IMAGE_NAME := Image.gz-dtb
 +ifeq ($(IDO_FREEDRENO),true)
 +BOARD_GPU_DRIVERS := freedreno
 +BOARD_USES_DRM_GRALLOC := false
-+TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS :=
++# QCOM may append bitwise OR terms. Keep a valid left operand.
++TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS := 0
 +TARGET_CONTINUOUS_SPLASH_ENABLED := false
 +TARGET_KERNEL_SOURCE := kernel/xiaomi/ido-mainline
 +TARGET_KERNEL_CONFIG := ido_freedreno_defconfig
@@ -29,7 +30,7 @@
  
 --- a/device/cyanogen/msm8916-common/msm8916.mk
 +++ b/device/cyanogen/msm8916-common/msm8916.mk
-@@ -76,9 +76,13 @@
+@@ -76,9 +76,15 @@
  TARGET_BOOTANIMATION_HALF_RES := true
  
  # Display
@@ -40,13 +41,15 @@
 +include device/xiaomi/ido/freedreno/product.mk
 +else
 +PRODUCT_PACKAGES += gralloc.msm8916 hwcomposer.msm8916
++PRODUCT_COPY_FILES += \
++    device/cyanogen/msm8916-common/rootdir/etc/init.qcom.display-legacy.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.qcom.display.rc
 +endif
 +
 +PRODUCT_PACKAGES += \
      libgenlock \
      libtinyxml \
      memtrack.msm8916
-@@ -219,9 +223,11 @@
+@@ -219,9 +225,11 @@
      $(LOCAL_PATH)/configs/privapp-permissions-qti.xml:system/etc/permissions/privapp-permissions-qti.xml \
      $(LOCAL_PATH)/configs/Google.xml:system/vendor/etc/permissions/Google.xml
  
@@ -58,6 +61,21 @@
  endif
  
  # Power
+@@ -278,11 +286,13 @@
+ PRODUCT_PACKAGES += \
+     vendor.lineage.trust@1.0-service
+ 
+-# LiveDisplay
++# LiveDisplay requires the downstream fb0/rgb interface.
++ifneq ($(IDO_FREEDRENO),true)
+ #PRODUCT_PACKAGES += \
+ #    vendor.lineage.livedisplay@2.0-service-legacymm
+ PRODUCT_PACKAGES += \
+     vendor.lineage.livedisplay@2.0-service-sysfs
++endif
+ 
+ # USB
+ PRODUCT_PACKAGES += \
 --- a/device/xiaomi/ido/device.mk
 +++ b/device/xiaomi/ido/device.mk
 @@ -86,9 +86,11 @@
@@ -131,7 +149,24 @@
      vendor/xiaomi/ido/proprietary/vendor/lib64/libOpenCL.so:$(TARGET_COPY_OUT_VENDOR)/lib64/libOpenCL.so \
 --- a/device/cyanogen/msm8916-common/rootdir/etc/init.qcom.rc
 +++ b/device/cyanogen/msm8916-common/rootdir/etc/init.qcom.rc
-@@ -61,8 +61,8 @@
+@@ -26,15 +26,13 @@
+ #
+ 
+ #import /vendor/etc/init/hw/init.qcom.power.rc
++import /vendor/etc/init/hw/init.qcom.display.rc
+ import /vendor/etc/init/hw/init.qcom.usb.rc
+ import /vendor/etc/init/hw/init.target.rc
+ 
+ on early-init
+     mount debugfs debugfs /sys/kernel/debug
+     chmod 0755 /sys/kernel/debug
+-
+-    # Turn off backlight on blank
+-    write /sys/class/leds/lcd-backlight/trigger "backlight"
+ 
+ on init
+     mount debugfs /sys/kernel/debug /sys/kernel/debug mode=755
+@@ -61,8 +59,8 @@
      write /sys/module/zswap/parameters/enabled 1
  
  on fs
@@ -142,16 +177,39 @@
  
      mount_all /vendor/etc/fstab.qcom  --early
  
-@@ -200,6 +200,9 @@
-     chown system graphics /sys/class/graphics/fb0/modes
-     chmod 0664 /sys/class/graphics/fb0/modes
+@@ -188,18 +186,6 @@
+     # Wifi firmware reload path
+     chown wifi wifi /sys/module/wlan/parameters/fwpath
  
-+on boot && property:ro.hardware.egl=mesa
-+    restorecon_recursive /dev/dri
-+
+-    # Graphics node permissions
+-    chown system graphics /sys/class/graphics/fb0/dyn_pu
+-    chmod 0664 /sys/class/graphics/fb0/dyn_pu
+-    chown system graphics /sys/class/graphics/fb0/dynamic_fps
+-    chmod 0664 /sys/class/graphics/fb0/dynamic_fps
+-    chown system graphics /sys/class/graphics/fb0/idle_time
+-    chmod 0664 /sys/class/graphics/fb0/idle_time
+-    chown system graphics /sys/class/graphics/fb0/mode
+-    chmod 0664 /sys/class/graphics/fb0/mode
+-    chown system graphics /sys/class/graphics/fb0/modes
+-    chmod 0664 /sys/class/graphics/fb0/modes
+-
  service irsc_util /system/vendor/bin/irsc_util "/system/vendor/etc/sec_config"
      class main
      user root
+@@ -328,13 +314,6 @@
+     group root
+ 
+ 
+-service ppd /system/vendor/bin/mm-pp-daemon
+-    class hal
+-    disabled
+-    user system
+-    socket pps stream 0660 system system
+-    group system graphics
+-
+ service wcnss-service /system/vendor/bin/wcnss_service
+     class late_start
+     user system
 --- a/device/cyanogen/msm8916-common/rootdir/etc/ueventd.qcom.rc
 +++ b/device/cyanogen/msm8916-common/rootdir/etc/ueventd.qcom.rc
 @@ -271,3 +271,11 @@
@@ -179,3 +237,57 @@
      setprop sys.usb.ffs.aio_compat 1
      setprop persist.adb.nonblocking_ffs 0
      setprop ro.adb.nonblocking_ffs 0
+--- a/device/cyanogen/msm8916-common/manifest.xml
++++ b/device/cyanogen/msm8916-common/manifest.xml
+@@ -381,15 +381,6 @@
+         <fqname>@1.0::IUimRemoteServiceClient/uimRemoteClient1</fqname>
+     </hal>
+     <hal format="hidl">
+-        <name>vendor.lineage.livedisplay</name>
+-        <transport>hwbinder</transport>
+-        <version>2.0</version>
+-        <interface>
+-            <name>IDisplayColorCalibration</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+-    <hal format="hidl">
+         <name>android.hardware.authsecret</name>
+         <transport>hwbinder</transport>
+         <version>1.0</version>
+--- a/device/cyanogen/msm8916-common/BoardConfigCommon.mk
++++ b/device/cyanogen/msm8916-common/BoardConfigCommon.mk
+@@ -107,6 +107,9 @@
+ # Manifest
+ PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
+ DEVICE_MANIFEST_FILE := $(PLATFORM_PATH)/manifest.xml
++ifneq ($(IDO_FREEDRENO),true)
++DEVICE_MANIFEST_FILE += $(PLATFORM_PATH)/manifest_livedisplay.xml
++endif
+ 
+ # Power
+ ifeq ($(TARGET_BOARD_PLATFORM_VARIANT),msm8939)
+--- a/device/cyanogen/msm8916-common/system_prop.mk
++++ b/device/cyanogen/msm8916-common/system_prop.mk
+@@ -28,14 +28,18 @@
+ 
+ # Display
+ PRODUCT_PROPERTY_OVERRIDES += \
+-    debug.enable.sglscale=1 \
+     debug.hwui.use_buffer_age=false \
+-    debug.mdpcomp.idletime=600 \
+     debug.sf.disable_backpressure=1 \
+     debug.sf.enable_gl_backpressure=1 \
+-    debug.sf.latch_unsignaled=1 \
++    debug.sf.latch_unsignaled=1
++
++ifneq ($(IDO_FREEDRENO),true)
++PRODUCT_PROPERTY_OVERRIDES += \
++    debug.enable.sglscale=1 \
++    debug.mdpcomp.idletime=600 \
+     persist.hwc.mdpcomp.enable=true \
+     persist.hwc.ptor.enable=true
++endif
+ 
+ # Media
+ PRODUCT_PROPERTY_OVERRIDES += \

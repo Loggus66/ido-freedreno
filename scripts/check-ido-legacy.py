@@ -36,17 +36,8 @@ def memtrack(tmp):
 def check_rc(tmp, common, refs):
     etc = tmp / common / 'rootdir/etc'
     rc = (etc / 'init.qcom.rc').read_text()
-    assert '/sys/class/leds/lcd-backlight/trigger' in rc
-    assert 'on boot && property:ro.hardware.egl=mesa\n    restorecon_recursive /dev/dri' in rc
-    nodes = re.findall(r'(?m)^    (chmod 0664|chown system graphics) /sys/class/graphics/fb0/(\w+)$', rc)
-    assert sorted(nodes) == sorted((cmd, key) for cmd in ('chmod 0664', 'chown system graphics')
-                                   for key in ('dyn_pu', 'dynamic_fps', 'idle_time', 'mode', 'modes'))
     assert 'import /vendor/etc/init/hw/init.${ro.hardware}.rc' in refs['init.rc']
-    for name in ('ppd', 'perfd'):
-        block = re.search(rf'(?m)^service {name} .+\n(?:[ \t].*\n)+', rc)[0]
-        assert '    disabled\n' in block
-        if name == 'ppd':
-            assert '/system/vendor/bin/mm-pp-daemon' in block and 'socket pps stream' in block
+    assert '    disabled\n' in re.search(r'(?m)^service perfd .+\n(?:[ \t].*\n)+', rc)[0]
     scripts = [p.read_text() for p in etc.iterdir() if p.suffix in ('.rc', '.sh')]
     scripts += [s for n, s in refs.items() if n.endswith(('.rc', '.sh'))]
     for script in scripts:
@@ -65,7 +56,7 @@ def check_rc(tmp, common, refs):
     assert (policy / 'untrusted_app_29.te').read_text().count(' sysfs_kgsl:') == 4
     assert '/sys/devices/virtual/graphics/fb0/idle_time' in (policy / 'file_contexts').read_text()
     assert '/dev/dri/*' in refs['ueventd.rc']
-    print('Shared rc: 10 fb0 actions, LED trigger, 4 KGSL rules, disabled ppd, no direct ppd start found')
+    print('Shared rules: 4 KGSL entries, disabled perfd, no direct ppd start found')
 
 
 def products(tmp, refs, vendor_paths):
@@ -76,22 +67,22 @@ def products(tmp, refs, vendor_paths):
     for choice in ('false', 'true'):
         result = make['make_records'](tmp, choice)
         packages = result['PKG']
-        assert result['DEVICE'] == ['msm8916', 'true', common + '/manifest.xml', 'libinit_ido']
+        assert result['DEVICE'] == ['msm8916', 'true', 'libinit_ido']
+        fragment = make['display_config'](tmp, result, choice == 'true')
+        if choice == 'false':
+            assert fragment.count('/sys/class/graphics/fb0/') == 10
+            assert '    disabled\n' in fragment and 'socket pps stream' in fragment
         for name in ('memtrack.msm8916', 'android.hardware.memtrack@1.0-impl',
-                     'android.hardware.memtrack@1.0-service', LIVE, LIGHT, 'libqcompostprocbundle'):
+                     'android.hardware.memtrack@1.0-service', LIGHT, 'libqcompostprocbundle'):
             assert packages.count(name) == 1, name
-        assert 'vendor.lineage.livedisplay@2.0-service-legacymm' not in packages
-        assert {'debug.enable.sglscale=1', 'debug.mdpcomp.idletime=600',
-                'persist.hwc.mdpcomp.enable=true', 'persist.hwc.ptor.enable=true'} <= set(result['PROP'])
         for path in vendor_paths:
             pair = 'vendor/xiaomi/ido/proprietary/' + path + ':' + path
             assert result['FILE'].count(pair) == 1, pair
-        print('IDO_FREEDRENO=' + choice, len(vendor_paths), 'shared vendor copies, memtrack, LiveDisplay, ION')
+        print('IDO_FREEDRENO=' + choice, len(vendor_paths), 'shared vendor copies, memtrack, ION,',
+              'LiveDisplay:', LIVE in packages)
     manifest = ET.parse(tmp / common / 'manifest.xml')
-    for api, iface in [('android.hardware.memtrack', 'IMemtrack'),
-                       ('vendor.lineage.livedisplay', 'IDisplayColorCalibration')]:
-        hal, = [h for h in manifest.findall('hal') if h.findtext('name') == api]
-        assert hal.findtext('interface/name') == iface and hal.findtext('interface/instance') == 'default'
+    hal, = [h for h in manifest.findall('hal') if h.findtext('name') == 'android.hardware.memtrack']
+    assert hal.findtext('interface/name') == 'IMemtrack' and hal.findtext('interface/instance') == 'default'
     assert LIVE in refs['Android.bp'] and 'class hal' in refs[LIVE + '.rc']
     assert 'DisplayColorCalibration::isSupported()' in refs['service.cpp']
     assert '/sys/class/graphics/fb0/rgb' in refs['DisplayColorCalibration.cpp']
