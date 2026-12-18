@@ -6,6 +6,46 @@ Fetched Linux 6.1 (archive SHA-256 2ca1f17051a430f6fed1196e4952717507171acfd97d9
 minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and drm_hwcomposer
 e6aedbde1d66fb03c078726fcb8eda55983bdb75 via scripts/fetch-sources.sh.
 
+## A06–A08 · 42c387f and 91c29a4
+
+[Findings and physical limits](ANDROID-LEGACY.md). Use the same ignored
+environment and dt-schema setup as K19 below. The integration test
+exports pristine minigbm aa65a6a67cd41390d4e8a0f87e20d3191db2994d and
+drm_hwcomposer e6aedbde1d66fb03c078726fcb8eda55983bdb75. Apply the
+updated single minigbm patch once to the pristine pin, as in the
+[integration commands](DEVICE-TEST-PLAN.md). Do not stack it on the old
+version. No kernel changes. For an empty audit cache add --fetch to
+check-ido-legacy.py once. Its 35 URL and hash pins total 1,376,638 bytes
+in work/a06. This includes vendor ELF files for static inspection only.
+
+```bash
+./scripts/check-inputs.sh
+python3 scripts/check-ido-legacy.py
+python3 scripts/test-ido-integration.py
+python3 scripts/check-ido-boot.py
+python3 scripts/test-ido-fixups.py
+python3 scripts/test-ido-kernel.py
+```
+
+All passed at 91c29a4. Tested both products, four stack and earlycon
+combinations, the 14 boot references and six DTBs. The audit reports
+known dependencies as findings. Eight ARM32 and seven AArch64 retained
+libraries directly require libgsl. ARM64 OpenCL uses dlopen. Injecting
+a direct ppd start in a temporary rc failed the audit as intended.
+Missing and truncated source controls were rejected. The seven LiveDisplay
+files were compared byte-for-byte against commit 3e298771b18d6c0e28350f50c7204c3c036662b8.
+
+Before the fix, `bash scripts/test-ido-gralloc.sh` on the earlier
+cc429e3 patch returned 3 with `cached fb0 returned 0, allocator alias=1`.
+The first host compilation needed nativebase headers, Mesa's android/rect.h,
+standard C++ declarations and the other backends referenced from drv.c.
+Clang flagged the reversed gralloc field designators. Corrected their
+order to match the supplied Android header. The new test builds the
+actual gralloc0 entry points using Clang C++14, aborts on device opens
+and uses synthetic cache states. It runs inside the clean integration
+test. The memtrack C test links the supplied parser with an intercepted
+fopen. Neither program emulates a working GPU or executes ARM code.
+
 ## K19, K20 and A05 · 7bf8e27, 535510e and 15d821f
 
 [Source review, inferences and remaining gates](EARLY-BOOT.md). Existing

@@ -143,6 +143,11 @@ end to end. A linear UI path gives no evidence about proprietary YUV paths.
   They have no intended target on the stock KGSL kernel. The init action
   itself requires ro.hardware.egl=mesa.
 
+See [A06–A08](ANDROID-LEGACY.md) for the conditional Composer framebuffer
+adapter, the gralloc0 open fix, memtrack parser and surviving display
+services. The Linux 6.1 reference enables DRM fbdev emulation. Verify
+the interface behind any fb0 node before inferring MDSS compatibility.
+
 ## Retained dependency boundary
 
 `python3 scripts/check-graphics-elf.py` compares the actual bytes and ELF

@@ -297,6 +297,32 @@ against inputs/vendor/xiaomi/ido/proprietary/vendor/firmware/.
 | a420_pfp.fw | cca23b697d4a08d8146893985f8196960106a936de74d9a60d6e70cca79d46eb |
 | a420_pm4.fw | 52eced2d9a908651d3f34ad5f68fc5f17d2c46c00b20530bbf1bedd54e5d5512 |
 
+### Resolve residual display consumers before device acceptance
+
+Repeat in both full builds. Follow [A06–A08](ANDROID-LEGACY.md). Record
+the selected source paths for memtrack.msm8916 and the AW2013 service.
+Inspect linker namespaces and dependencies of copied vendor ELF files
+after removing the old HWC package. Verify that every declared service
+is provided and that no legacy calibration interface is advertised when
+its required nodes are absent.
+
+```bash
+cd "$A"
+rg -n 'memtrack[.]|service[.]aw2013|livedisplay@2.0|mm-pp-daemon|ctl.start.*ppd' device hardware vendor -g '*.mk' -g 'Android.bp' -g '*.rc' -g '*.cpp'
+rg --no-ignore -n 'kgsl|graphics/fb|lcd-backlight|mm-pp|[[:space:]]ppd|mdpcomp|sglscale|hwc.ptor|ro.frp.pst' "$O" -g '*.rc' -g '*.prop' -g '*.sh'
+roots=("$O/system")
+if [[ -d "$O/vendor" ]]; then roots+=("$O/vendor"); fi
+find "${roots[@]}" -type f \
+  \( -name 'mm-pp-daemon' -o -name 'libmm-*.so' -o -name 'libgsl.so' -o -name 'libOpenCL.so' -o -name 'memtrack.*.so' \) \
+  -print -exec readelf -h -d -W {} \;
+```
+
+Check logcat for HwcLoader fallback to gralloc and any framebuffer_open
+attempt. Verify the composer service loads hwcomposer.ido, registers the
+expected HIDL interface and owns the correct card in the experiment. Stop if the stack needs
+a legacy framebuffer adapter. Confirm system, vendor, ODM and hardware
+ueventd rule order and the actual SELinux contexts.
+
 ## 4. Physical test and rollback
 
 Use the owner's verified recovery procedure only after coherent full-image
@@ -310,7 +336,10 @@ adb shell 'cat /proc/consoles; readlink -f /sys/class/mmc_host/mmc0/device'
 adb shell 'cat /sys/class/block/mmcblk*p*/uevent; ls -lZ /dev/block/bootdevice'
 adb shell 'ls -lZ /dev/block/platform/soc@0/7824900.mmc/by-name /dev/block/by-name/system'
 adb shell 'cat /proc/mounts /proc/swaps; cat /sys/block/zram0/comp_algorithm'
-adb shell 'lshal | grep graphics; dumpsys SurfaceFlinger'
+adb shell 'lshal | grep -Ei "graphics|memtrack|livedisplay|light@"; dumpsys SurfaceFlinger'
+adb shell 'getprop init.svc.ppd; getprop init.svc.perfd; getprop ro.frp.pst; getprop ro.config.avoid_gfx_accel'
+adb shell 'ls -lZ /dev/graphics /dev/kgsl* /dev/ion /dev/dma_heap /dev/socket/pps /sys/class/graphics/fb0/'
+adb shell 'dumpsys meminfo surfaceflinger; dumpsys meminfo system_server'
 adb shell 'cat /sys/class/drm/card*-DSI-*/{status,modes}; cat /sys/class/backlight/*/{brightness,max_brightness}'
 adb shell 'cat /sys/kernel/debug/devices_deferred; cat /sys/kernel/debug/dri/0/state'
 adb shell 'cat /sys/class/thermal/thermal_zone*/{type,temp}; cat /sys/kernel/debug/clk/clk_summary'
@@ -318,6 +347,12 @@ adb shell 'cat /sys/kernel/debug/regulator/regulator_summary; dmesg' >ido-kernel
 adb logcat -b all -d -v threadtime >ido-android.log
 adb shell 'dumpsys media.camera; dumpsys media.codec; dumpsys power'
 ```
+
+Compare memtrack GL and graphics totals before, during and after a known
+allocation workload. Verify the appropriate service is registered and
+inspect logs for empty records or KGSL errors. Record the selected SKU,
+RAM size, SurfaceFlinger renderer, LiveDisplay interfaces and brightness
+path. Do not manually start ppd or write to unknown display controls.
 
 Compare the actual controller ancestor and PARTNAME=system event with
 the ramdisk path. Confirm that both system links resolve to the same

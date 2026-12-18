@@ -70,7 +70,12 @@ the actual sysfs parent and uevents before depending on this path.
 
 The vendor fstab still contains formattable flags. Do not trial-mount
 userdata via init or recovery on an unprotected device. It maps config
-to /frp while ro.frp.pst refers to frp. Check both names and ownership
+to /frp. The later [Android audit](ANDROID-LEGACY.md) found that
+work/a06/system.prop:13, selected via TARGET_SYSTEM_PROP, names the
+legacy soc.0/7824900.sdhci/by-name/config for ro.frp.pst. The reviewed
+ido/vendor_prop.mk:21 names bootdevice/by-name/frp. Its inclusion in
+the final product is unconfirmed. Verify the merged property at runtime.
+Check both names and ownership
 against the real GPT without writing either. Legacy SD and USB paths
 remain outside this focused eMMC test.
 

@@ -19,6 +19,7 @@ placement before testing. Physical tests are blocked.
 | UART and eMMC | partial | [K19–K20 and A05](EARLY-BOOT.md) cover six DTBs, kernel configuration, first-stage fstab and a host replay of Android block links. Confirm final ramdisk, console, GPT, mounts and encryption on target. |
 | Mesa host | completed | Baseline failure reproduced. Patched native build with Freedreno enabled and 86/86 host tests passed. |
 | Android graphics | partial | Opt-in packages, linear gralloc, composer, init and policy patches. Clean patch tests and host checks passed. Target linkage, HAL ABI and merged policy require full tree. |
+| Android legacy dependencies | partial | [A06–A09](ANDROID-LEGACY.md) reproduce surviving KGSL, framebuffer and postprocessing references. Fixed minigbm cached fb0 dispatch. Legacy services, properties and real module providers still need integration work. |
 | Signed image | blocked | Missing full checkout, target boot chain and other board ports. See [integration plan](DEVICE-TEST-PLAN.md). |
 | Hardware | untested | No phone. No boot, DRM probe, display, firmware execution, rendering, brightness, suspend, camera, codec or rollback claims. |
 | 5.4+ | partial | [Reviewed adaptation map](KERNEL-ADAPTATION.md) only. No other version built. |

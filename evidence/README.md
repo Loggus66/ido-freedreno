@@ -2,7 +2,7 @@
 
 Start with [NEXT](NEXT.md) and [CHECKLIST](CHECKLIST.md). The latest
 [decision log](JOURNAL.md) links the [6.1 checks](STAGE1.md) and
-[early Android boot review](EARLY-BOOT.md).
+[early Android boot review](EARLY-BOOT.md). See the [legacy Android audit](ANDROID-LEGACY.md) for A06–A09.
 
 Use this directory for concise, reviewable conclusions rather than generated binaries or unbounded logs.
 
