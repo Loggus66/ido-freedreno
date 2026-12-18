@@ -6,6 +6,9 @@ The package contains source references, the actual retained graphics binaries an
 
 ## Resume work
 
+[Карта проекта на 18.12.2026](evidence/IDO-MAP.svg) показывает зависимости
+и условия проверки. Текущие статусы хранятся в [чек-листе](evidence/CHECKLIST.md).
+
 Run `python3 scripts/resume.py` for the [checklist](evidence/CHECKLIST.md)
 and [current checkpoint](evidence/NEXT.md). Use `--json` for automation.
 Read [the decision log](evidence/JOURNAL.md). Historical build results refer

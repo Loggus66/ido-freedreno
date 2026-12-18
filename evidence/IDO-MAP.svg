@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" role="img" aria-labelledby="title desc" xml:lang="ru">
+  <title id="title">Xiaomi Redmi 3 · Карта переноса графики</title>
+  <desc id="desc">Слева результаты на компьютере, в центре открытые задачи, справа условия проверки на телефоне. Linux 6.1 служит эталоном графики. Рабочая ветка 3.10 сохраняется. Перенос на 5.4 и выше только запланирован.</desc>
+  <style>
+    text { font-family: "DejaVu Sans", sans-serif; fill: #172f42 }
+    .main { font-weight: bold; font-size: 37px }
+    .h { font-size: 21px; font-weight: bold }
+    .k { font-size: 15px; font-weight: bold; letter-spacing: 1.3px }
+    .p { font-size: 18px }
+    .small { font-size: 16px; fill: #445e70 }
+    .ok { fill: #096553 }
+    .review { fill: #94500c }
+    .stop { fill: #983d48 }
+    .later { fill: #465e91 }
+    .box { fill: #fff; stroke: #c6d4da; stroke-width: 1.25 }
+    .link { fill: none; stroke: #627989; stroke-width: 2; marker-end: url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" orient="auto" markerUnits="userSpaceOnUse" refX="9" refY="6" markerWidth="12" markerHeight="12">
+      <path d="M1 1L9 6L1 11" fill="none" stroke="#627989" stroke-width="2"/>
+    </marker>
+  </defs>
+  <rect width="1440" height="1060" fill="#f3f7f9"/>
+  <text class="k later" x="48" y="46">XIAOMI REDMI 3  /  IDO     •     MSM8939     •     ADRENO 405</text>
+  <text class="small" x="1392" y="46" text-anchor="end">18.12.2026    /    исходники 155f572</text>
+  <text class="main" x="46" y="101">Переход на открытую графику</text>
+  <text class="p" x="48" y="140">Экспериментальная ветка Linux 6.1   ·   MSM DRM/KMS + Mesa/Freedreno   ·   Android 11</text>
+  <rect x="1018" y="76" width="374" height="68" rx="12" fill="#f6e5e6"/>
+  <text class="k stop" x="1041" y="104">ЗАПУСК НЕ ПОДТВЕРЖДЁН</text>
+  <text class="small" x="1041" y="129">Образ для прошивки не готов</text>
+  <path d="M48 171H1392" stroke="#c6d4da"/>
+  <text class="k ok" x="48" y="210">01    ПРОВЕРЕНО НА КОМПЬЮТЕРЕ</text>
+  <text class="k review" x="516" y="210">02    ЧТО ЕЩЁ ИССЛЕДОВАТЬ</text>
+  <text class="k later" x="984" y="210">03    УСЛОВИЯ ПРИЁМКИ</text>
+  <g class="box">
+    <rect x="48" y="232" width="408" height="170" rx="14"/>
+    <rect x="48" y="424" width="408" height="170" rx="14"/>
+    <rect x="48" y="616" width="408" height="170" rx="14"/>
+    <rect x="516" y="232" width="408" height="170" rx="14"/>
+    <rect x="516" y="616" width="408" height="170" rx="14"/>
+    <rect x="984" y="232" width="408" height="170" rx="14"/>
+    <rect x="984" y="424" width="408" height="170" rx="14"/>
+    <rect x="984" y="616" width="408" height="170" rx="14"/>
+  </g>
+  <rect x="516" y="424" width="408" height="170" rx="14" fill="#fff3dc" stroke="#d9a451" stroke-width="1.5"/>
+  <g class="link">
+    <path d="M465 317H506"/>
+    <path d="M465 509H506"/>
+    <path d="M465 701H506"/>
+    <path d="M933 317H974"/>
+    <path d="M933 509H974"/>
+    <path d="M933 701H956V552H974"/>
+    <path d="M1188 596V612"/>
+  </g>
+  <path d="M1396 317H1416V701H1396" class="link" stroke-dasharray="6 5"/>
+  <g transform="translate(70 0)">
+    <text class="k ok" y="262">K11–K18   /   ЗАГРУЗЧИК</text>
+    <text class="h" y="297">Разобран штатный aboot</text>
+    <text class="p" y="329">На модели обёртка выравнивает</text>
+    <text class="p" y="355">ядро по границе 2 МиБ.</text>
+    <text class="p" y="381">Старт других CPU не подтверждён.</text>
+    <text class="k ok" y="454">K01–K09, K19–K20   /   LINUX</text>
+    <text class="h" y="489">Собраны ядро и шесть DTB</text>
+    <text class="p" y="521">MDP5, DSI, GPU, IOMMU и питание.</text>
+    <text class="p" y="547">Проверены UART и eMMC в дереве.</text>
+    <text class="p" y="573">Проверка DTB без диагностик.</text>
+    <text class="k ok" y="646">B01–B03, M01, A01, A05–A09</text>
+    <text class="h" y="681">Mesa и конфигурация ОС</text>
+    <text class="p" y="713">86 из 86 тестов Mesa прошли.</text>
+    <text class="p" y="739">Разделены init, LiveDisplay и EGL.</text>
+    <text class="p" y="765">По умолчанию выбран стек 3.10.</text>
+  </g>
+  <g transform="translate(538 0)">
+    <text class="k stop" y="262">K10, D01   /   НУЖЕН АППАРАТ</text>
+    <text class="h" y="297">Опознать панель и плату</text>
+    <text class="p" y="329">Снять итоговый FDT, x0, MPIDR,</text>
+    <text class="p" y="355">адрес Image и карту памяти.</text>
+    <text class="p" y="381">Сверить spin-table и версию aboot.</text>
+    <text class="k review" y="454">A10   /   СЛЕДУЮЩИЙ ШАГ</text>
+    <text class="h" y="489">Адаптировать подсветку</text>
+    <text class="p" y="521">AW2013 ищет два старых файла.</text>
+    <text class="p" y="547">Шкалы PWM 0–10 и DCS 0–255.</text>
+    <text class="p" y="573">Не гасить экран на уровнях 1–25.</text>
+    <text class="k review" y="646">A11, A02   /   ПАМЯТЬ И БУФЕРЫ</text>
+    <text class="h" y="681">Убрать зависимость от KGSL</text>
+    <text class="p" y="713">Проверить memtrack через DRM</text>
+    <text class="p" y="739">и DMA-BUF, исключить двойной учёт.</text>
+    <text class="p" y="765">Сверить ABI, форматы и fences.</text>
+  </g>
+  <g transform="translate(1006 0)">
+    <text class="k later" y="262">D07, D02   /   ДО ИСПЫТАНИЙ</text>
+    <text class="h" y="297">Проверить откат и питание</text>
+    <text class="p" y="329">Восстановление рабочей OTA 3.10.</text>
+    <text class="p" y="355">Линии питания, reset, PWM, PLL,</text>
+    <text class="p" y="381">нагрев и аварийное отключение.</text>
+    <text class="k stop" y="454">A03, A04   /   НУЖНО ДЕРЕВО ОС</text>
+    <text class="h" y="489">Собрать LineageOS 18.1</text>
+    <text class="p" y="521">Две сборки, реальные модули HAL,</text>
+    <text class="p" y="547">VINTF, init, SELinux, прошивки GPU.</text>
+    <text class="p" y="573">Проверить образы и подписи.</text>
+    <text class="k later" y="646">D03–D06   /   НА ТЕЛЕФОНЕ</text>
+    <text class="h" y="681">Испытать весь путь кадра</text>
+    <text class="p" y="713">Холодный старт, DRM и подсветка.</text>
+    <text class="p" y="739">Интерфейс, GLES, сон и возврат.</text>
+    <text class="p" y="765">Камера, запись и воспроизведение.</text>
+  </g>
+  <rect x="48" y="822" width="1344" height="117" rx="14" fill="#e2edf2"/>
+  <text class="k" x="70" y="856">ОСНОВНАЯ ВЕТКА</text>
+  <text class="h" x="70" y="900">Linux 3.10</text>
+  <text class="p" x="222" y="900">Сохранить рабочую ОС</text>
+  <path class="link" d="M463 893H540"/>
+  <text class="k later" x="567" y="856">V01   /   ТОЛЬКО ПЛАН</text>
+  <text class="h" x="567" y="900">Linux 5.4+</text>
+  <text class="p" x="712" y="900">Выбрать ветку и переносить поэтапно с проверкой на плате</text>
+  <text class="small" x="48" y="982">R01   •   Удаление старых EGL отложено до приёмки и проверки зависимостей.</text>
+  <text class="small" x="48" y="1015">G01   •   Для публикации нужны права записи в origin.</text>
+  <text class="small" x="1392" y="1015" text-anchor="end">Идентификаторы задач  /  evidence/CHECKLIST.md</text>
+</svg>
