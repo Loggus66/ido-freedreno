@@ -208,9 +208,11 @@ def test(tree):
         archive = sp.check_output(['git', 'archive', pin], cwd=ROOT / 'work' / name)
         sp.run(['tar', '-xf', '-'], input=archive, cwd=dest, check=True)
         patch(dest, name)
+    env = dict(os.environ, MINIGBM=str(tree / 'external/minigbm'),
+               DRM_HWC=str(tree / 'external/drm_hwcomposer'))
     for test_script in ('test-ido-buffers.sh', 'test-ido-gralloc.sh'):
-        sp.run(['bash', 'scripts/' + test_script], cwd=ROOT, check=True,
-               env=dict(os.environ, MINIGBM=str(tree / 'external/minigbm')))
+        sp.run(['bash', 'scripts/' + test_script], cwd=ROOT, check=True, env=env)
+    sp.run([sys.executable, 'scripts/test-ido-importer.py'], cwd=ROOT, check=True, env=env)
     prepare_device(tree)
     check_product(tree)
 

@@ -129,28 +129,31 @@ index e6f6922..6184f8c 100644
  }
  
 diff --git a/platform/platformdrmgeneric.cpp b/platform/platformdrmgeneric.cpp
-index 1aa8160..b2a74cd 100644
+index 1aa8160..58b4552 100644
 --- a/platform/platformdrmgeneric.cpp
 +++ b/platform/platformdrmgeneric.cpp
-@@ -145,11 +145,13 @@ int DrmGenericImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
+@@ -139,7 +139,7 @@ int DrmGenericImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
+   if (ret)
      return ret;
-   }
  
-+  ImportHandle(bo->gem_handles[0]);
-   for (int i = 1; i < HWC_DRM_BO_MAX_PLANES; i++) {
-     int fd = bo->prime_fds[i];
+-  ret = drmPrimeFDToHandle(drm_->fd(), bo->prime_fds[0], &bo->gem_handles[0]);
++  ret = ImportHandle(bo->prime_fds[0], &bo->gem_handles[0]);
+   if (ret) {
+     ALOGE("failed to import prime fd %d ret=%d", bo->prime_fds[0], ret);
+     return ret;
+@@ -150,6 +150,7 @@ int DrmGenericImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
      if (fd != 0) {
        if (fd != bo->prime_fds[0]) {
          ALOGE("Multiplanar FBs are not supported by this version of composer");
-+        ReleaseHandle(bo->gem_handles[0]);
++        ReleaseBuffer(bo);
          return -ENOTSUP;
        }
        bo->gem_handles[i] = bo->gem_handles[0];
-@@ -169,11 +171,10 @@ int DrmGenericImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
+@@ -169,33 +170,32 @@ int DrmGenericImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
  
    if (ret) {
      ALOGE("could not create drm fb %d", ret);
-+    ReleaseHandle(bo->gem_handles[0]);
++    ReleaseBuffer(bo);
      return ret;
    }
  
@@ -159,19 +162,125 @@ index 1aa8160..b2a74cd 100644
    return ret;
  }
  
-@@ -205,7 +206,12 @@ bool DrmGenericImporter::CanImportBuffer(buffer_handle_t handle) {
+ int DrmGenericImporter::ReleaseBuffer(hwc_drm_bo_t *bo) {
+-  if (bo->fb_id)
+-    if (drmModeRmFB(drm_->fd(), bo->fb_id))
+-      ALOGE("Failed to rm fb");
+-
+-  for (int i = 0; i < HWC_DRM_BO_MAX_PLANES; i++) {
+-    if (!bo->gem_handles[i])
+-      continue;
+-
+-    if (ReleaseHandle(bo->gem_handles[i])) {
+-      ALOGE("Failed to release gem handle %d", bo->gem_handles[i]);
+-    } else {
+-      for (int j = i + 1; j < HWC_DRM_BO_MAX_PLANES; j++)
+-        if (bo->gem_handles[j] == bo->gem_handles[i])
+-          bo->gem_handles[j] = 0;
+-      bo->gem_handles[i] = 0;
+-    }
++  int ret = 0;
++  if (bo->fb_id) {
++    ret = drmModeRmFB(drm_->fd(), bo->fb_id);
++    if (ret)
++      ALOGE("Failed to rm fb %u: %d", bo->fb_id, ret);
++    bo->fb_id = 0;
+   }
+-  return 0;
++
++  // ImportBuffer acquires one reference, including for repeated planes.
++  // Consume it once even on error. A handle number can be recycled.
++  uint32_t handle = bo->gem_handles[0];
++  memset(bo->gem_handles, 0, sizeof(bo->gem_handles));
++  if (handle) {
++    int err = ReleaseHandle(handle);
++    if (!ret)
++      ret = err;
++  }
++  return ret;
+ }
+ 
+ bool DrmGenericImporter::CanImportBuffer(buffer_handle_t handle) {
+@@ -205,7 +205,12 @@ bool DrmGenericImporter::CanImportBuffer(buffer_handle_t handle) {
    if (ret)
      return false;
  
 +#ifdef IDO_LINEAR
 +  // Composite app layers with Mesa, then scan out the client target.
-+  if (!(bo.usage & GRALLOC_USAGE_HW_FB) || bo.prime_fds[0] < 0)
++  if (!(bo.usage & GRALLOC_USAGE_HW_FB))
 +#else
    if (bo.prime_fds[0] == 0)
 +#endif
      return false;
  
    if (exclude_non_hwfb_ && !(bo.usage & GRALLOC_USAGE_HW_FB))
+@@ -222,18 +227,27 @@ std::unique_ptr<Planner> Planner::CreateInstance(DrmDevice *) {
+ }
+ #endif
+ 
+-int DrmGenericImporter::ImportHandle(uint32_t gem_handle) {
+-  gem_refcount_[gem_handle]++;
+-
+-  return 0;
++int DrmGenericImporter::ImportHandle(int fd, uint32_t *gem_handle) {
++  // PRIME can return an existing per-file handle without adding a kernel
++  // reference. Protect the lookup itself against the last GEM_CLOSE.
++  std::lock_guard<std::mutex> lock(gem_lock_);
++  int ret = drmPrimeFDToHandle(drm_->fd(), fd, gem_handle);
++  if (!ret)
++    ++gem_refcount_[*gem_handle];
++  return ret;
+ }
+ 
+ int DrmGenericImporter::ReleaseHandle(uint32_t gem_handle) {
+-  if (--gem_refcount_[gem_handle])
++  std::lock_guard<std::mutex> lock(gem_lock_);
++  auto it = gem_refcount_.find(gem_handle);
++  if (it == gem_refcount_.end()) {
++    ALOGE("Untracked gem handle %u", gem_handle);
++    return -EINVAL;
++  }
++  if (--it->second)
+     return 0;
+ 
+-  gem_refcount_.erase(gem_handle);
+-
++  gem_refcount_.erase(it);
+   return CloseHandle(gem_handle);
+ }
+ 
+diff --git a/platform/platformdrmgeneric.h b/platform/platformdrmgeneric.h
+index f9d923f..71bfdda 100644
+--- a/platform/platformdrmgeneric.h
++++ b/platform/platformdrmgeneric.h
+@@ -22,6 +22,7 @@
+ 
+ #include <hardware/gralloc.h>
+ #include <map>
++#include <mutex>
+ 
+ #include <drm/drm_fourcc.h>
+ 
+@@ -41,8 +42,6 @@ class DrmGenericImporter : public Importer {
+   int ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) override;
+   int ReleaseBuffer(hwc_drm_bo_t *bo) override;
+   bool CanImportBuffer(buffer_handle_t handle) override;
+-  int ImportHandle(uint32_t gem_handle);
+-  int ReleaseHandle(uint32_t gem_handle);
+ 
+   int ConvertBoInfo(buffer_handle_t handle, hwc_drm_bo_t *bo) override;
+ 
+@@ -56,7 +55,10 @@ class DrmGenericImporter : public Importer {
+   const gralloc_module_t *gralloc_;
+   bool exclude_non_hwfb_;
+ 
++  int ImportHandle(int fd, uint32_t *gem_handle);
++  int ReleaseHandle(uint32_t gem_handle);
+   int CloseHandle(uint32_t gem_handle);
++  std::mutex gem_lock_;
+   std::map<uint32_t, int> gem_refcount_;
+ };
+ }  // namespace android
 diff --git a/platform/platformminigbm.cpp b/platform/platformminigbm.cpp
 index df195d3..45f6dce 100644
 --- a/platform/platformminigbm.cpp
